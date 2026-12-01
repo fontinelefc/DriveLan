@@ -179,3 +179,12 @@ def test_mensagem_generica_da_secao_19_1_4() -> None:
     assert mensagem_ou_generica(CodigoErro.ACESSO_NEGADO) == (
         "Você não tem permissão para esta ação."
     )
+
+
+def test_codigo_log_curto_e_validacao() -> None:
+    from drivelan.comum.protocolo import codigo_log_valido, gerar_codigo_log
+
+    codigo = gerar_codigo_log()
+    assert codigo_log_valido(codigo)
+    assert not codigo_log_valido(codigo.lower() if codigo.lower() != codigo else "zzzzzzzz")
+    assert not codigo_log_valido("ABC")

@@ -4,6 +4,7 @@ Vale para os dois protocolos: o canal local (app ↔ serviço) e o protocolo Dri
 instalações. Ambos usam JSON em UTF-8 e o mesmo formato de erro (FSD 23.6).
 """
 
+import secrets
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -195,6 +196,25 @@ class ErroProtocolo:
         mensagem = _exigir_texto(erro.get("mensagem"), "erro.mensagem")
         dados = _exigir_dicionario(erro.get("dados", {}), "erro.dados")
         return cls(codigo, mensagem, dados)
+
+
+# ------------------------------------------------------------------ código de log (FSD 19.1.4)
+
+TAMANHO_CODIGO_LOG = 8
+"""Caracteres do código curto de erro inesperado exibido ao usuário (FSD 19.1.4)."""
+
+
+def gerar_codigo_log() -> str:
+    """Código curto aleatório de 8 hexadecimais maiúsculos (ex.: `7F3A91C2`, FSD 19.1.4).
+
+    Fica em `comum/` porque o serviço e o app geram o código (o app, para os próprios erros).
+    """
+    return secrets.token_hex(TAMANHO_CODIGO_LOG // 2).upper()
+
+
+def codigo_log_valido(texto: str) -> bool:
+    """Indica se `texto` tem o formato do código curto (8 hexadecimais maiúsculos)."""
+    return len(texto) == TAMANHO_CODIGO_LOG and all(c in "0123456789ABCDEF" for c in texto)
 
 
 # ------------------------------------------------------------------ datas (FSD 11.1)

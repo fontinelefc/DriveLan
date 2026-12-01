@@ -1,8 +1,10 @@
 # Status do projeto DriveLan
 
-**Última atualização:** 27/11/2026 — Fase 5 (serviço mínimo)
-**Fase atual:** Fase 5 concluída no Linux, **aguardando o critério de saída da seção 15.5.1 na VM
-Windows 11** · a Fase 6 só começa depois dessa validação
+**Última atualização:** 28/11/2026 — Fase 6 (app mínimo)
+**Fase atual:** Fase 6 concluída no Fedora. A Fase 5 continua com o **critério de saída da seção
+15.5.1 pendente na VM Windows 11**: por decisão do usuário (28/11/2026), a Fase 6 foi construída
+antes dessa validação, que o usuário fará assim que tiver a VM e cujos resultados enviará para
+registro. A parte Windows da barra de título da Fase 6 também espera a VM.
 
 ## Estado atual
 
@@ -18,7 +20,10 @@ do protocolo, diretórios por plataforma, protocolo e i18n). Na Fase 3, a leitur
 migrations (`servico/dados/migracoes.py`) e a `0001_inicial.sql` completa. Na Fase 5, o
 `drivelan-service` passou a subir de verdade (`--console`, `--dados`, `--migrar`), na ordem da
 seção 6.1, com agendador e canal local seguro (socket Unix com `SO_PEERCRED`; named pipe próprio no
-Windows, ainda não executado numa VM). O app (`drivelan`) continua como esqueleto (Fase 6).
+Windows, ainda não executado numa VM). Na Fase 6, o app (`drivelan`) passou a abrir de verdade:
+janela sem moldura com barra de título própria, folha QSS com tokens, fontes embutidas, instância
+única, ponte assíncrona Qt ↔ asyncio, tela "serviço indisponível" com nova tentativa a cada 5 s e
+envio de erros ao log do serviço (com contingência local).
 
 Validação da Fase 1 (17/11/2026):
 
@@ -39,8 +44,8 @@ argon2-cffi 25.1.0, psutil 7.2.2, watchdog 7.1.0, Send2Trash 2.2.0, tomli-w 1.2.
 | 2 | Módulos comuns | ✅ Concluída |
 | 3 | Configuração e log de erros | ✅ Concluída |
 | 4 | Banco e migrations | ✅ Concluída |
-| 5 | Serviço mínimo (com critério de saída da seção 15.5.1) | 🟡 Concluída no Linux; critério 15.5.1 pendente na VM |
-| 6 | App mínimo | Bloqueada até o critério 15.5.1 |
+| 5 | Serviço mínimo (com critério de saída da seção 15.5.1) | 🟡 Concluída no Linux; critério 15.5.1 pendente na VM (adiado pelo usuário) |
+| 6 | App mínimo | ✅ Concluída no Fedora (parte Windows da barra de título pendente na VM) |
 | 7 | Contas e sessão | Pendente |
 | 8 | Administrador | Pendente |
 | 9 | Auditoria | Pendente |
@@ -265,7 +270,10 @@ Decisões desta fase (aprovadas no plano):
 - [x] `LogErros` ganhou o parâmetro `espelho` (log também no terminal em `--console`)
 - [x] Duas instâncias com `--dados` e `rede.porta` diferentes rodando juntas (teste de integração)
 - [ ] **Critério de saída da seção 15.5.1 numa VM Windows 11 com o serviço como LocalSystem**
-  (roteiro abaixo) — pendência do usuário; bloqueia a Fase 6
+  (roteiro abaixo) — pendência do usuário. **Adiado por decisão do usuário em 28/11/2026**: sem
+  VM Windows no computador de desenvolvimento, a Fase 6 seguiu antes; o usuário fará o roteiro
+  assim que possível e enviará os resultados para registro. O critério continua obrigatório (se
+  falhar, o pipe é corrigido antes de seguir, sem trocar por TCP local)
 
 Arquivos principais: `src/drivelan/servico/{__main__,inicializacao,log_erros}.py`,
 `src/drivelan/servico/api/local/{aplicacao,estado,eventos,servidor}.py`,
@@ -346,6 +354,121 @@ Se algum passo falhar, guarde a saída e o arquivo do console e abra um chat par
 Fase 6. Pelo FSD, o pipe não pode ser trocado por TCP local sem revisar o FSD. Se o problema for o
 transporte do proactor, a alternativa prevista é a ponte com uma thread por conexão.
 
+## Checklist da Fase 6 — App mínimo ✅ (28/11/2026)
+
+- [x] `app/__main__.py`: `drivelan [--servico-local <caminho>]` (sem a opção, usa o canal local de
+  produção da seção 5.6); partida: Qt → tradutor (`QCoreApplication.translate` em `comum/i18n`) →
+  instância única → fontes → QSS → ícone → ponte → log do app → janela e controller
+- [x] `app/instancia_unica.py`: `QLocalServer` `drivelan-app-<UID ou SID>` com `UserAccessOption`;
+  no Linux dentro de `$XDG_RUNTIME_DIR` (pasta 0700, ninguém ocupa o nome antes em `/tmp`); a
+  segunda instância envia `mostrar` e sai com 0; servidor órfão de uma queda é removido;
+  com `--servico-local`, sufixo `-dev-<hash>` para dois apps de desenvolvimento (decisão do plano)
+- [x] `app/recursos.py`: fontes de `recursos/fontes/` com `QFontDatabase.addApplicationFont`
+  (Inter 14 px como padrão) e ícone da janela a partir da logo oficial
+- [x] `app/estilo.py`: carregador da QSS (lê `TOKENS … FIM-TOKENS`, troca `@token`, erro em token
+  desconhecido); único lugar que chama `setStyleSheet`
+- [x] `recursos/estilo/drivelan.qss`: regras de base, dica, barra de título (fechar com hover
+  `@status-erro`), botões primário (gradiente 135°), secundário e fantasma, barra lateral, cartão,
+  texto mono, estados de lista e alerta de erro — só com tokens
+- [x] `componentes/barra_titulo.py` + `componentes/botao_glifo.py`: barra de 38 px, botões 46 × 38
+  com glifos desenhados e cores vindas da QSS (`qproperty-corGlifo`), arrasto por
+  `startSystemMove`, clique duplo maximiza/restaura
+- [x] `componentes/moldura_janela.py`: bordas de 6 px com cursor e `startSystemResize`
+- [x] `app/janela_windows.py`: `WM_NCHITTEST` (`HTCAPTION`, `HTMAXBUTTON` para Snap Layouts, bordas),
+  `WM_NCCALCSIZE` e cantos arredondados por `DwmSetWindowAttribute` — **escrito e verificado com
+  `py_compile` e `mypy --platform win32`, mas não executado** (sem Windows)
+- [x] `componentes/barra_lateral.py`: 240 px, recolhível para 64 px pelo botão de menu e sozinha
+  abaixo de 960 px de largura; itens da seção 12.2, todos desativados nesta fase
+- [x] `componentes/estados_lista.py`: carregando, vazio (com ação opcional), erro ("Tentar
+  novamente") e serviço indisponível (texto exato da 12.2)
+- [x] `telas/janela_principal.py`: 1200 × 800, mínimo 800 × 600, área central com as telas
+  carregando / serviço indisponível / conectado e painel direito de 320 px (oculto)
+- [x] `telas/painel_conectado.py`: painel provisório "Conectado ao serviço do DriveLan" com versão e
+  computador (decisão do usuário; a Fase 7 troca pelo login)
+- [x] `ponte_assincrona.py`: `PonteAssincrona` (laço em thread própria, `ClienteCanalLocal` criado
+  no laço, resultados e eventos entregues por sinais na thread da interface, cancelamento,
+  `erro_inesperado`, `encerrar` idempotente)
+- [x] `controladores/controlador_conexao.py`: `GET /local/v1/estado` → WebSocket de eventos (só
+  identidade do SO) → conectado; falha, `pronto: false` ou WebSocket fechado → indisponível e nova
+  tentativa a cada 5 s; mensagens de evento viram `evento_recebido`
+- [x] `log_app.py`: `sys.excepthook`, `threading.excepthook` e falhas inesperadas da ponte →
+  `POST /local/v1/app/erros`; serviço fora do ar → `log-contingencia/AAAA-MM-DD.log` (JSON Lines,
+  pasta 0700, arquivo 0600, sempre fora da thread da interface), enviado e apagado quando o canal
+  volta (arquivo renomeado para `.enviando` durante o envio)
+- [x] Serviço: `POST /local/v1/app/erros` (sessão SO; 1 a 100 registros; nível `ERRO`/`CRITICO`;
+  limites de tamanho; código de 8 hexadecimais; hora original preservada, futura vira agora;
+  qualquer item inválido → 400) gravando com origem `app`, `usuario_so`, `pid`, `modulo`, `codigo`
+- [x] `LogErros.registrar` ganhou `momento` e `pilha_texto`; `gerar_codigo_log` mudou para
+  `comum/protocolo.py` (o app também gera o código), com `codigo_log_valido`
+- [x] `recursos/traducoes/drivelan_pt_BR.ts` atualizado com `pyside6-lupdate` (37 textos)
+
+Arquivos principais: `src/drivelan/app/{__main__,recursos,estilo,ponte_assincrona,instancia_unica,
+log_app,janela_windows}.py`, `src/drivelan/app/componentes/{botao_glifo,barra_titulo,moldura_janela,
+barra_lateral,estados_lista}.py`, `src/drivelan/app/telas/{janela_principal,painel_conectado}.py`,
+`src/drivelan/app/controladores/controlador_conexao.py`, `src/drivelan/servico/api/local/app_erros.py`,
+`src/drivelan/servico/api/local/aplicacao.py`, `src/drivelan/servico/log_erros.py`,
+`src/drivelan/comum/protocolo.py`, `recursos/estilo/drivelan.qss`,
+`recursos/traducoes/drivelan_pt_BR.ts`, `pyproject.toml` (ruff: nomes de métodos do Qt e `E402` em
+`janela_windows.py`), testes em `tests/app/` (novos), `tests/servico/`, `tests/comum/`,
+`tests/integracao/test_app_servico.py` e `tests/test_estrutura.py`, `docs/PLANO.md`,
+`docs/ERROS.md`, `docs/INSUMOS.md`. Removido `tests/app/.gitkeep` (a pasta agora tem testes).
+
+Validação da Fase 6 no Fedora (28/11/2026):
+
+- `uv run ruff check .` → sem problemas
+- `uv run ruff format --check .` → 106 arquivos formatados
+- `uv run mypy` (estrito) → sem problemas em 67 arquivos
+- `uv run pytest` → 662 testes passando e 5 pulados (os do Windows); repetido 3 vezes sem falhas
+- Capturas offscreen conferidas: janela conectada (1200 px e 900 px com a barra recolhida),
+  carregando e serviço indisponível
+- Teste de fumaça com os executáveis reais: `drivelan-service --console --dados .dev/f6` +
+  `drivelan --servico-local <socket>` (offscreen); a segunda instância saiu com 0 e a primeira
+  recebeu o pedido "mostrar"; o serviço registrou a conexão do app e removeu o socket ao parar
+- **Não verificado aqui** (sem tela interativa nem Windows): arrasto, redimensionamento e
+  maximizar de verdade no Wayland e no X11 — passos no roteiro manual abaixo — e toda a parte
+  Windows (`janela_windows.py`)
+
+Decisões desta fase (aprovadas no plano):
+
+- Com o serviço conectado, a janela mostra a estrutura (barra lateral com itens desativados) e o
+  painel provisório; carregando e serviço indisponível ocupam a área toda, sem barra lateral.
+- Textos novos fora do FSD: "DriveLan" (título), "Conectado ao serviço do DriveLan", "Versão
+  {versao} · {host}", "Minimizar", "Maximizar", "Restaurar", "Fechar", "Recolher menu", "Expandir
+  menu" e a ajuda de `--servico-local`.
+- Sem ícones SVG definidos ainda: recolhida, a barra lateral mostra a inicial de cada item (o nome
+  fica na dica). Os ícones entram quando as telas de cada item forem construídas.
+- `recursos/` é localizado a partir da raiz do repositório; o empacotamento (Fase 27) ajusta o
+  local no pacote instalado.
+- Sem bandeja nesta fase (Fase 23): fechar a janela encerra o app.
+- Erro recusado pelo serviço (400) não volta para a contingência (seria recusado de novo); vai
+  para a saída de erro padrão.
+- Nenhuma dependência nova.
+
+### Roteiro manual da Fase 6 no Fedora (a fazer pelo usuário)
+
+0. Descobrir o endereço do canal local de desenvolvimento (fica em `$XDG_RUNTIME_DIR` quando o
+   caminho da pasta passa de 100 bytes, como neste repositório):
+
+   ```bash
+   SOCK=$(uv run python -c "from pathlib import Path; from drivelan.comum.diretorios import diretorios_servico; print(diretorios_servico(Path('.dev/f6')).canal_local)")
+   echo "$SOCK"
+   ```
+
+1. Terminal 1: `uv run drivelan --servico-local "$SOCK"` (o serviço ainda não está no ar).
+   Esperado: janela escura sem moldura, com "O serviço do DriveLan não está respondendo…"; a
+   janela continua respondendo (arraste, redimensione).
+2. Terminal 2: `uv run drivelan-service --console --dados .dev/f6`. Esperado: em até 5 s, a janela
+   mostra a barra lateral e o cartão "Conectado ao serviço do DriveLan · Versão … · <computador>".
+3. Ctrl+C no terminal 2 → a janela volta a "serviço indisponível"; suba o serviço de novo →
+   reconecta sozinha.
+4. Terminal 3: repita os passos 0 e 1 → o comando termina na hora e a janela já aberta vem
+   para a frente.
+5. Na janela: arraste pela barra de título, clique duplo nela (maximiza/restaura), use os três
+   botões (fechar fica vermelho com o mouse em cima), redimensione pelas bordas e cantos,
+   estreite a janela abaixo de ~960 px (a barra lateral recolhe) e use o botão ☰.
+6. Repita os passos 1, 2 e 5 com `QT_QPA_PLATFORM=xcb` (X11) além do padrão (Wayland).
+7. Ao terminar: feche a janela, pare o serviço e apague `.dev/f6`.
+
 ## Versionamento
 
 O versionamento (commit e push) é feito pelo próprio usuário. Commit da Fase 1 registrado:
@@ -372,7 +495,13 @@ remoção de `src/drivelan/servico/dados/migracoes/.gitkeep`, `tests/servico/tes
 Fase 5 (27/11/2026, branch `develop`): entrega pronta para versionar, conferida com `git status`,
 sem banco, logs, sockets ou `.dev/`. Arquivos alterados e novos listados no checklist da Fase 5.
 Mensagem sugerida: `Fase 5: serviço mínimo e canal local seguro (Linux validado; pipe do Windows
-aguardando VM)`.
+aguardando VM)`. Registrada pelo usuário como `9b31a05 Phase 5: Minimum viable service and secure
+local channel (validated Linux; Windows pipe awaiting VM)`.
+
+Fase 6 (28/11/2026, branch `develop`): entrega pronta para versionar, conferida com `git status`,
+sem banco, logs, sockets, contingência ou `.dev/`. Arquivos alterados e novos listados no
+checklist da Fase 6. Mensagem sugerida: `Fase 6: app mínimo (janela, QSS, ponte assíncrona,
+instância única, serviço indisponível e erros do app)`.
 
 ## Observações e pendências conhecidas
 
@@ -380,16 +509,20 @@ aguardando VM)`.
   encontrado no terminal, adicione essa pasta ao `PATH` do shell.
 - A adaptação da logo para os formatos de cada uso (`.ico`, ícone `.desktop`, bandeja) fica para a
   Fase 6 (ícone da janela) e a Fase 27 (instalador), conforme `docs/INSUMOS.md`.
-- O carregador da QSS (substituição dos tokens) é implementado na Fase 6.
 - O Windows ainda não foi preparado como ambiente de teste (VM Windows 11 em modo ponte). Ele é
-  obrigatório para fechar a Fase 5 (roteiro do critério 15.5.1 acima).
+  obrigatório para fechar a Fase 5 (roteiro do critério 15.5.1 acima) e para conferir a barra de
+  título da Fase 6 no Windows 11 (Snap Layouts no botão maximizar, encaixe nas bordas,
+  redimensionamento, cantos arredondados; `app/janela_windows.py`). O usuário decidiu seguir sem a
+  VM por enquanto e enviará os resultados assim que possível.
+- O `pyside6-lupdate` reescreve o `.ts` sem o comentário de cabeçalho que existia na Fase 1.
 
 ## Próximo passo recomendado
 
-1. Versionar a Fase 5.
-2. Preparar a VM Windows 11 e executar o **roteiro do critério 15.5.1** (checklist da Fase 5).
-3. Com o critério cumprido, marcar a Fase 5 como ✅ e o item correspondente no `docs/PLANO.md`. Depois
-   disso, iniciar a **Fase 6 — App mínimo** num chat novo: `drivelan --servico-local`, instância única,
-   fontes, QSS com tokens, barra de título própria, `PonteAssincrona` (usando
-   `comum/canal_local.ClienteCanalLocal`) e tela "serviço indisponível". Se o critério falhar, corrigir
-   o pipe antes de tudo (registrar em `docs/ERROS.md`).
+1. Versionar a Fase 6 (mensagem sugerida na seção Versionamento) e fazer `git push`.
+2. Rodar o roteiro manual da Fase 6 no Fedora (Wayland e X11).
+3. Quando tiver a VM Windows 11: executar o **roteiro do critério 15.5.1** (Fase 5) e conferir a
+   barra de título no Windows 11; enviar os resultados para registro. Se algo falhar, corrigir
+   antes de avançar (registrar em `docs/ERROS.md`).
+4. Iniciar a **Fase 7 — Contas e sessão** num chat novo: cadastro, login, desbloqueio, bloqueio
+   após 5 erros, troca de nome e PIN, exclusão, troca obrigatória de PIN e as telas com PIN
+   segmentado (a tela de login substitui o painel provisório da Fase 6).

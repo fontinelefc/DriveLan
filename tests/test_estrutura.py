@@ -82,7 +82,13 @@ def test_ponto_de_entrada_do_servico_executa(tmp_path: Path) -> None:
 
 
 def test_ponto_de_entrada_do_app_executa() -> None:
-    assert importlib.import_module("drivelan.app.__main__").main() == 0
+    # Sem argumentos o app abre a janela (Fase 6); `--help` mostra as opções e termina com 0.
+    principal = importlib.import_module("drivelan.app.__main__")
+    with pytest.raises(SystemExit) as saida:
+        principal.main(["--help"])
+    assert saida.value.code == 0
+    opcoes = principal.analisar_argumentos(["--servico-local", "dev/local.sock"])
+    assert opcoes.servico_local == "dev/local.sock"
 
 
 @pytest.mark.parametrize(("origem", "proibido"), [("servico", "app"), ("app", "servico")])

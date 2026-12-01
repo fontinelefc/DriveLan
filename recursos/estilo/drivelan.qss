@@ -6,7 +6,7 @@
  *
  * Os tokens abaixo são substituídos na carga: cada ocorrência de @nome-do-token
  * nas regras é trocada pelo valor declarado no bloco TOKENS. O carregador é
- * implementado na Fase 6 (app mínimo).
+ * implementado em src/drivelan/app/estilo.py (Fase 6).
  *
  * Paleta oficial = texto descritivo do docs/DESIGN.md com as correções do FSD 12.1.
  * Os tokens de cor do cabeçalho YAML do docs/DESIGN.md são DESCARTADOS.
@@ -45,6 +45,222 @@ QWidget {
     font-size: 14px;
 }
 
-/* As regras dos componentes (botões, PIN segmentado, cartões, chips, alertas,
- * barra de título) são adicionadas nas fases que criam cada componente,
- * seguindo docs/DESIGN.md com as correções do FSD 12.1. */
+QToolTip {
+    background-color: @fundo-elevado;
+    color: @texto;
+    border: 1px solid @borda;
+    border-radius: @raio-controle;
+    padding: 4px 8px;
+    font-size: 12px;
+}
+
+QLabel {
+    background-color: transparent;
+}
+
+/* ------------------------------------------------- barra de título (38px) */
+
+#barraTitulo {
+    background-color: @fundo-base;
+    border-bottom: 1px solid @borda;
+}
+
+#tituloJanela {
+    color: @texto-suave;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+#botaoTitulo {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+    qproperty-corGlifo: @texto-suave;
+    qproperty-corGlifoHover: @texto;
+}
+
+#botaoTitulo:hover {
+    background-color: @fundo-elevado;
+}
+
+#botaoTitulo[glifo="fechar"]:hover {
+    background-color: @status-erro;
+}
+
+#botaoTitulo:pressed {
+    background-color: @borda;
+}
+
+/* ------------------------------------------------------------ botões */
+
+QPushButton {
+    background-color: @fundo-painel;
+    color: @texto;
+    border: 1px solid @borda;
+    border-radius: @raio-controle;
+    padding: 8px 16px;
+    font-weight: 600;
+}
+
+QPushButton:hover {
+    background-color: @fundo-elevado;
+    border-color: @primaria;
+}
+
+QPushButton:focus {
+    border-color: @terciaria;
+}
+
+QPushButton:disabled {
+    color: @status-offline;
+    border-color: @borda;
+    background-color: @fundo-painel;
+}
+
+/* Primário: gradiente de 135° de @primaria para @secundaria. */
+QPushButton[variante="primario"] {
+    background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 1,
+                                      stop: 0 @primaria, stop: 1 @secundaria);
+    border: none;
+    color: @texto;
+}
+
+QPushButton[variante="primario"]:hover {
+    background-color: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 1,
+                                      stop: 0 @secundaria, stop: 1 @primaria);
+}
+
+QPushButton[variante="fantasma"] {
+    background-color: transparent;
+    border: none;
+    color: @texto-suave;
+}
+
+QPushButton[variante="fantasma"]:hover {
+    background-color: @fundo-elevado;
+    color: @texto;
+}
+
+/* ------------------------------------------------- barra lateral (240/64px) */
+
+#barraLateral {
+    background-color: @fundo-painel;
+    border-right: 1px solid @borda;
+}
+
+#botaoRecolher {
+    background-color: transparent;
+    border: none;
+    border-radius: @raio-controle;
+    padding: 0px;
+    qproperty-corGlifo: @texto-suave;
+    qproperty-corGlifoHover: @texto;
+}
+
+#botaoRecolher:hover {
+    background-color: @fundo-elevado;
+}
+
+#itemNavegacao {
+    background-color: transparent;
+    border: none;
+    border-radius: @raio-controle;
+    color: @texto-suave;
+    font-weight: 500;
+    text-align: left;
+    padding: 10px 16px;
+    margin: 0px 12px;
+}
+
+#barraLateral[recolhida="true"] #itemNavegacao {
+    text-align: center;
+    padding: 10px 0px;
+    margin: 0px 8px;
+}
+
+#itemNavegacao:hover {
+    background-color: @fundo-elevado;
+    color: @texto;
+}
+
+#itemNavegacao:disabled {
+    color: @texto-suave;
+}
+
+#divisorBarraLateral {
+    background-color: @borda;
+    margin: 8px 12px;
+}
+
+/* ------------------------------------------------- área central e painéis */
+
+#areaCentral,
+#estadoCarregando,
+#estadoVazio,
+#estadoErro,
+#estadoServicoIndisponivel,
+#painelConectado {
+    background-color: @fundo-base;
+}
+
+#painelDireito {
+    background-color: @fundo-painel;
+    border-left: 1px solid @borda;
+}
+
+#cartao {
+    background-color: @fundo-painel;
+    border: 1px solid @borda;
+    border-radius: @raio-cartao;
+}
+
+#tituloCartao {
+    font-size: 20px;
+    font-weight: 600;
+    color: @texto;
+}
+
+#textoMono {
+    font-family: @fonte-mono;
+    font-size: 13px;
+    font-weight: 500;
+    color: @texto-suave;
+}
+
+/* ------------------------------------------- estados de lista (FSD 12.2) */
+
+#textoEstado,
+#textoServicoIndisponivel {
+    color: @texto-suave;
+    font-size: 15px;
+}
+
+#textoServicoIndisponivel {
+    color: @texto;
+}
+
+#indicadorCarregando {
+    background-color: @fundo-painel;
+    border: 1px solid @borda;
+    border-radius: 3px;
+    max-height: 6px;
+    min-height: 6px;
+}
+
+#indicadorCarregando::chunk {
+    background-color: @terciaria;
+    border-radius: 3px;
+}
+
+/* Alerta de erro: fundo de painel e borda esquerda de 3px (docs/DESIGN.md). */
+#alertaErro {
+    background-color: @fundo-painel;
+    border: 1px solid @borda;
+    border-left: 3px solid @status-erro;
+    border-radius: @raio-controle;
+}
+
+#textoAlerta {
+    color: @texto;
+}

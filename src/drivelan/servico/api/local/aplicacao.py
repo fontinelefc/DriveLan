@@ -222,7 +222,7 @@ def _middleware_erros(dependencias: DependenciasCanal) -> Any:
 
 def criar_aplicacao(dependencias: DependenciasCanal) -> web.Application:
     """Aplicação com as rotas do canal local implementadas até esta fase (FSD 23.8)."""
-    from drivelan.servico.api.local import estado, eventos
+    from drivelan.servico.api.local import app_erros, estado, eventos
 
     aplicacao = web.Application(
         client_max_size=LIMITE_JSON_BYTES,
@@ -232,6 +232,7 @@ def criar_aplicacao(dependencias: DependenciasCanal) -> web.Application:
     aplicacao[CHAVE_DEPENDENCIAS] = dependencias
     aplicacao.router.add_get(f"{PREFIXO_LOCAL}/estado", estado.obter_estado)
     aplicacao.router.add_get(f"{PREFIXO_LOCAL}/eventos", eventos.abrir_eventos)
+    aplicacao.router.add_post(f"{PREFIXO_LOCAL}/app/erros", app_erros.registrar_erros)
 
     async def _fechar_eventos(_aplicacao: web.Application) -> None:
         await dependencias.conexoes_eventos.fechar_todos()

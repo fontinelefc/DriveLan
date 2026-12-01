@@ -24,7 +24,6 @@ threads de disco.
 import calendar
 import os
 import re
-import secrets
 import sys
 import threading
 import time
@@ -38,6 +37,7 @@ from pathlib import Path
 from typing import TextIO
 
 from drivelan.comum.diretorios import criar_diretorio_privado
+from drivelan.comum.protocolo import gerar_codigo_log
 
 LIMITE_BUFFER_CONTINGENCIA = 500
 """Eventos guardados em memória enquanto a gravação em arquivo falha (FSD 19.1.5)."""
@@ -47,9 +47,6 @@ INTERVALO_NOVA_TENTATIVA = 60.0
 
 MESES_RETENCAO = 3
 """Arquivos com data anterior a 3 meses são apagados pela tarefa diária (FSD 19.1.6)."""
-
-TAMANHO_CODIGO_LOG = 8
-"""Caracteres do código curto de erro inesperado exibido ao usuário (FSD 19.1.4)."""
 
 VALOR_OMITIDO = "[omitido]"
 
@@ -75,11 +72,6 @@ def origem_de(nome_modulo: str) -> str:
     """Origem do evento a partir do `__name__` (`drivelan.servico.rede.x` → `servico.rede.x`)."""
     prefixo = "drivelan."
     return nome_modulo.removeprefix(prefixo) if nome_modulo.startswith(prefixo) else nome_modulo
-
-
-def gerar_codigo_log() -> str:
-    """Código curto aleatório de 8 hexadecimais maiúsculos (ex.: `7F3A91C2`, FSD 19.1.4)."""
-    return secrets.token_hex(TAMANHO_CODIGO_LOG // 2).upper()
 
 
 def chave_sensivel(chave: str) -> bool:
@@ -112,8 +104,11 @@ def _formatar_contexto(contexto: Mapping[str, object]) -> str:
 
 def _formatar_pilha(excecao: BaseException) -> str:
     """Rastreamento da pilha (sem variáveis locais), indentado em cada linha."""
-    texto = "".join(traceback.format_exception(excecao)).rstrip("\n")
-    return "\n".join(_INDENTACAO_PILHA + linha for linha in texto.splitlines())
+    return _indentar_pilha("".join(traceback.format_exception(excecao)))
+
+
+def _indentar_pilha(texto: str) -> str:
+    return "\n".join(_INDENTACAO_PILHA + linha for linha in texto.rstrip("\n").splitlines())
 
 
 def formatar_evento(
@@ -123,8 +118,13 @@ def formatar_evento(
     mensagem: str,
     contexto: Mapping[str, object] | None = None,
     excecao: BaseException | None = None,
+    pilha_texto: str | None = None,
 ) -> str:
-    """Monta o texto de um evento no formato da seção 19.1.2 (sem a quebra de linha final)."""
+    """Monta o texto de um evento no formato da seção 19.1.2 (sem a quebra de linha final).
+
+    `pilha_texto` é uma pilha já formatada (erros enviados pelo app, FSD 19.1.2); só é usada
+    quando não há `excecao`.
+    """
     if momento.tzinfo is None:
         raise ValueError("o momento do evento precisa ter fuso horário")
     campos = [
@@ -138,6 +138,8 @@ def formatar_evento(
     texto = " | ".join(campos)
     if excecao is not None:
         texto += "\n" + _formatar_pilha(excecao)
+    elif pilha_texto and pilha_texto.strip():
+        texto += "\n" + _indentar_pilha(pilha_texto)
     return texto
 
 
@@ -148,6 +150,13 @@ def caminho_do_dia(pasta_logs: Path, dia: date) -> Path:
 
 def _hora_local() -> datetime:
     return datetime.now().astimezone()
+
+
+def _com_fuso_local(momento: datetime | None) -> datetime:
+    """Converte para o fuso local (o arquivo do dia e a linha usam a hora local, FSD 19.1.2)."""
+    if momento is None or momento.tzinfo is None:
+        raise ValueError("o momento do evento precisa ter fuso horário")
+    return momento.astimezone()
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,22 +232,31 @@ class LogErros:
         mensagem: str,
         contexto: Mapping[str, object] | None = None,
         excecao: BaseException | None = None,
+        *,
+        momento: datetime | None = None,
+        pilha_texto: str | None = None,
     ) -> None:
-        """Registra um evento. Nunca levanta exceção por falha de gravação."""
+        """Registra um evento. Nunca levanta exceção por falha de gravação.
+
+        `momento` (com fuso) preserva a hora original de um evento registrado depois, como os
+        erros do app guardados na contingência dele (FSD 19.1.5); o padrão é agora.
+        """
         with self._trava:
             if not self._ativo:
                 return
-            momento = self._relogio()
+            # `agora` marca o início de uma contingência; `momento` é a hora do próprio evento.
+            agora = self._relogio() if momento is None else None
+            quando = agora if agora is not None else _com_fuso_local(momento)
             evento = _Evento(
-                momento.date(),
-                formatar_evento(momento, nivel, origem, mensagem, contexto, excecao),
+                quando.date(),
+                formatar_evento(quando, nivel, origem, mensagem, contexto, excecao, pilha_texto),
             )
             self._espelhar(evento.texto)
             if self._falha_desde is None:
                 try:
                     self._gravar([evento])
                 except OSError:
-                    self._entrar_em_contingencia(momento)
+                    self._entrar_em_contingencia(agora or self._relogio())
                 else:
                     return
             self._guardar_em_memoria(evento)

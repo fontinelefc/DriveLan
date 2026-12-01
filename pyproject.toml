@@ -60,6 +60,11 @@ ignore = [
 "tests/**" = ["S101"] # assert é o padrão do pytest
 # Módulos só do Windows: os imports vêm depois do `assert sys.platform == "win32"`.
 "src/drivelan/servico/plataforma/windows*.py" = ["E402"]
+"src/drivelan/app/janela_windows.py" = ["E402"]
+
+[tool.ruff.lint.pep8-naming]
+# Métodos sobrescritos do Qt precisam manter o nome original (ex.: paintEvent, eventFilter).
+extend-ignore-names = ["*Event", "eventFilter"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]

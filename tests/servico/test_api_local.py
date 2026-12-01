@@ -259,3 +259,94 @@ def test_identidade_ausente_e_erro_de_programacao() -> None:
 
     with pytest.raises(RuntimeError):
         identidade_do_pedido(make_mocked_request("GET", "/"))
+
+
+# ---------------------------------------------------------------- POST /local/v1/app/erros
+
+
+def _registro_app(**campos: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "ocorrido_em": "2026-11-20T13:45:10.123Z",
+        "nivel": "ERRO",
+        "modulo": "app.controladores.teste",
+        "mensagem": "Falha simulada do app",
+        "pilha": "Traceback (most recent call last):\n  File x\nRuntimeError: falha",
+        "codigo": "7F3A91C2",
+    }
+    base.update(campos)
+    return base
+
+
+@pytest.mark.asyncio
+async def test_app_erros_grava_com_origem_app_usuario_so_e_hora_original(
+    ambiente: Ambiente,
+) -> None:
+    async with ClienteCanalLocal(ambiente.endereco) as cliente:
+        resposta = await cliente.pedir_json(
+            "POST", "app/erros", json={"registros": [_registro_app(), _registro_app()]}
+        )
+    assert resposta == {"gravados": 2}
+    arquivos = list(ambiente.pasta_logs.rglob("*.log"))
+    assert [a.name for a in arquivos] == ["2026-11-20.log"]  # dia original, não o de hoje
+    texto = ambiente.texto_do_log()
+    assert texto.count(" | ERRO | app | Falha simulada do app | ") == 2
+    assert f"usuario_so={os.getuid()}" in texto
+    assert f"pid={os.getpid()}" in texto
+    assert "modulo=app.controladores.teste" in texto and "codigo=7F3A91C2" in texto
+    assert "\n    RuntimeError: falha" in texto  # pilha indentada
+
+
+@pytest.mark.asyncio
+async def test_app_erros_data_futura_vira_agora(ambiente: Ambiente) -> None:
+    async with ClienteCanalLocal(ambiente.endereco) as cliente:
+        await cliente.pedir_json(
+            "POST",
+            "app/erros",
+            json={"registros": [_registro_app(ocorrido_em="2999-01-01T00:00:00Z")]},
+        )
+    assert not any("2999" in str(a) for a in ambiente.pasta_logs.rglob("*"))
+
+
+@pytest.mark.asyncio
+async def test_app_erros_escapa_quebras_de_linha_da_mensagem(ambiente: Ambiente) -> None:
+    async with ClienteCanalLocal(ambiente.endereco) as cliente:
+        await cliente.pedir_json(
+            "POST",
+            "app/erros",
+            json={"registros": [_registro_app(mensagem="a\n2026 | CRITICO | falsa", pilha=None)]},
+        )
+    linhas = ambiente.texto_do_log().splitlines()
+    assert len(linhas) == 1 and "a\\n2026 \\| CRITICO" in linhas[0]
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {},
+        {"registros": []},
+        {"registros": "x"},
+        {"registros": [_registro_app()] * 101},
+        {"registros": [_registro_app(nivel="AVISO")]},
+        {"registros": [_registro_app(nivel=1)]},
+        {"registros": [_registro_app(mensagem="")]},
+        {"registros": [_registro_app(mensagem="x" * 2001)]},
+        {"registros": [_registro_app(pilha="x" * 16_001)]},
+        {"registros": [_registro_app(modulo="m" * 201)]},
+        {"registros": [_registro_app(codigo="7f3a91c2")]},
+        {"registros": [_registro_app(codigo="123")]},
+        {"registros": [_registro_app(ocorrido_em="ontem")]},
+        {"registros": [_registro_app(ocorrido_em="2026-11-20T10:00:00")]},
+        {"registros": [_registro_app(), "texto"]},
+    ],
+)
+@pytest.mark.asyncio
+async def test_app_erros_recusa_formato_invalido_sem_gravar_nada(
+    ambiente: Ambiente, corpo: dict[str, object]
+) -> None:
+    async with ClienteCanalLocal(ambiente.endereco) as cliente:
+        with pytest.raises(ErroCanalLocal) as erro:
+            await cliente.pedir_json("POST", "app/erros", json=corpo)
+    assert erro.value.status == 400
+    assert erro.value.erro is not None
+    assert erro.value.erro.codigo is CodigoErro.REQUISICAO_INVALIDA
+    assert "Falha simulada" not in ambiente.texto_do_log()

@@ -532,3 +532,34 @@ def test_espelho_fechado_nao_impede_a_gravacao(tmp_path: Path, relogios: Relogio
     log = LogErros(tmp_path, relogio=relogios.parede, espelho=espelho)
     log.erro("servico", "Falha qualquer")
     assert "Falha qualquer" in _ler(tmp_path, date(2026, 11, 12))
+
+
+# ---------------------------------------------------------------- erros enviados pelo app (Fase 6)
+
+
+def test_momento_informado_escolhe_o_arquivo_do_dia_original(
+    tmp_path: Path, relogios: Relogios
+) -> None:
+    log = _criar_log(tmp_path, relogios)
+    antigo = datetime(2026, 11, 10, 8, 0, tzinfo=BRASILIA)
+    log.registrar(NivelLog.ERRO, "app", "Erro guardado na contingência", momento=antigo)
+    assert _ler(tmp_path, date(2026, 11, 10)).startswith("2026-11-10T08:00:00.000-03:00 | ERRO")
+    assert not caminho_do_dia(tmp_path, date(2026, 11, 12)).exists()
+
+
+def test_momento_sem_fuso_e_recusado_no_registro(tmp_path: Path, relogios: Relogios) -> None:
+    log = _criar_log(tmp_path, relogios)
+    with pytest.raises(ValueError, match="fuso"):
+        log.registrar(NivelLog.ERRO, "app", "x", momento=datetime(2026, 11, 10))
+
+
+def test_pilha_em_texto_indentada_e_ignorada_se_vazia(tmp_path: Path, relogios: Relogios) -> None:
+    log = _criar_log(tmp_path, relogios)
+    log.registrar(NivelLog.ERRO, "app", "Com pilha", pilha_texto="Traceback\n  linha\nErro: x\n")
+    log.registrar(NivelLog.ERRO, "app", "Sem pilha", pilha_texto="  \n")
+    assert _ler(tmp_path, date(2026, 11, 12)).splitlines()[1:] == [
+        "    Traceback",
+        "      linha",
+        "    Erro: x",
+        "2026-11-12T10:15:03.120-03:00 | ERRO | app | Sem pilha",
+    ]

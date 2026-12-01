@@ -24,6 +24,40 @@ Modelo:
 
 ---
 
+## 2026-11-28 - Falha de segmentação no teste da instância única (lambda em sinal do Qt)
+
+- Sintoma: `uv run pytest tests/app` parava com `Fatal Python error: Segmentation fault` logo
+  depois de `test_segunda_instancia_avisa_a_primeira`, sem pilha do Python útil.
+- Causa: a conexão aceita pelo `QLocalServer` tinha `readyRead` ligado a uma `lambda` que guardava
+  o `QLocalSocket` e `disconnected` ligado a `deleteLater`. A `lambda` (sem objeto de contexto)
+  continuava viva depois de o objeto C++ ter sido apagado e era chamada com ele já destruído.
+- Solução aplicada: `readyRead` ligado a um slot do próprio `InstanciaUnica` (`@Slot()`), que
+  obtém a conexão por `self.sender()` (`src/drivelan/app/instancia_unica.py`).
+- Como evitar no futuro: não ligar sinais de objetos com `deleteLater` a `lambda`s que capturam o
+  próprio objeto; usar métodos `@Slot` de um `QObject` de vida mais longa. Repetir a suíte do app
+  algumas vezes ao mexer com sockets e sinais.
+
+## 2026-11-28 - Outros tropeços do PySide6 na Fase 6
+
+- Sintoma 1: `TypeError: type 'memoryview' is not subscriptable` ao importar
+  `telas/janela_principal.py`. Causa: a anotação de `nativeEvent` copiada do stub
+  (`memoryview[int]`) não existe em tempo de execução no Python 3.12. Solução: a anotação fica
+  entre aspas.
+- Sintoma 2: `RuntimeError: Failed to connect signal concluida(PyObject)` ao ligar
+  `TarefaPonte.concluida` (`Signal(object)`) direto a `LogApp.contingencia_enviada`
+  (`Signal(int)`). Causa: o PySide6 só liga sinal a sinal com assinaturas compatíveis. Solução:
+  slot intermediário que converte o valor e emite o sinal.
+- Sintoma 3: mypy acusou `Too few arguments for "Property"`. Causa: o stub do PySide6 6.8 declara
+  `fget`, `fset`, `freset` e `doc` como posicionais obrigatórios. Solução: passar todos
+  (`Property(QColor, obter, definir, None, "doc")`).
+- Sintoma 4: o texto da tela "serviço indisponível" aparecia cortado na vertical. Causa: `QLabel`
+  com quebra de linha adicionado com alinhamento (`addWidget(..., AlignHCenter)`): o layout usa a
+  altura de uma linha e ignora a altura que depende da largura. Solução: centralizar com
+  espaçadores (`_centralizar` em `componentes/estados_lista.py`), sem alinhamento no item.
+- Como evitar no futuro: textos com várias linhas nunca recebem alinhamento no `addWidget`;
+  conferir telas novas com uma captura offscreen (`QT_QPA_PLATFORM=offscreen` + `widget.grab()`);
+  anotações vindas dos stubs do PySide6 que usem genéricos da biblioteca padrão vão entre aspas.
+
 ## 2026-11-27 - Middleware do aiohttp falhou com "unexpected keyword argument 'handler'"
 
 - Sintoma: todo pedido ao canal local respondia `500 Server got itself in trouble` (página do

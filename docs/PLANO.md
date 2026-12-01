@@ -122,13 +122,13 @@ entrada executam; teste automático confirma que `servico/` e `app/` não se imp
 - [x] Rota `GET /local/v1/estado` e formato de erro da seção 23.6 (mais o WebSocket `GET /local/v1/eventos` mínimo, exigido pelo critério 15.5.1)
 - [x] Cliente do canal local em `comum/canal_local.py` (`UnixConnector` / `NamedPipeConnector`)
 - [x] Duas instâncias com pastas de dados e portas diferentes na mesma máquina
-- [ ] **Critério de saída da seção 15.5.1 na VM Windows 11 (LocalSystem)** — roteiro em `docs/STATUS.md`
+- [ ] **Critério de saída da seção 15.5.1 na VM Windows 11 (LocalSystem)** — roteiro em `docs/STATUS.md`; **adiado por decisão do usuário em 28/11/2026** (sem VM Windows no momento), que enviará os resultados assim que possível
 
 **Critérios de pronto:** serviço sobe em modo console no Fedora; teste automatizado do canal local; **critério de saída obrigatório da seção 15.5.1** cumprido numa VM Windows 11 com o serviço como LocalSystem. Se não for atingido, a implementação para e o FSD é revisado (não substituir por TCP local).
 
 **Áreas:** `src/drivelan/servico/__main__.py`, `inicializacao.py`, `api/local/`, `tarefas/`, `plataforma/`, `src/drivelan/comum/canal_local.py`, `tests/servico/`, `tests/integracao/`.
 
-**Dependências:** Fases 3 e 4. **Bloqueia a Fase 6.**
+**Dependências:** Fases 3 e 4. **Bloqueia a Fase 6** (a Fase 6 foi construída antes do critério por decisão do usuário, em 28/11/2026; o critério continua obrigatório).
 
 ---
 
@@ -138,17 +138,18 @@ entrada executam; teste automático confirma que `servico/` e `app/` não se imp
 
 **Checklist**
 
-- [ ] `drivelan --servico-local <caminho>` para desenvolvimento
-- [ ] Instância única por usuário do SO (`QLocalServer` `drivelan-app-<SID ou UID>`, FSD 5.2)
-- [ ] Carga das fontes embutidas com `QFontDatabase.addApplicationFont`
-- [ ] Carregador da folha QSS central com substituição dos tokens (`recursos/estilo/drivelan.qss`)
-- [ ] Barra de título própria de 38 px (FSD 12.1): botões 46 × 38, `startSystemMove`/`startSystemResize`; no Windows, `WM_NCHITTEST` (Snap Layouts) e cantos arredondados via DWM
-- [ ] Janela mínima 800 × 600, inicial 1200 × 800; barra lateral 240/64 px; área para painel direito de 320 px
-- [ ] `PonteAssincrona` (laço `asyncio` em thread própria, resultados por sinais Qt)
-- [ ] Tela "serviço indisponível" com nova tentativa a cada 5 s (FSD 12.2)
-- [ ] Estados comuns de lista (carregando, vazio, erro) como componentes
-- [ ] Ícone do app a partir de `recursos/icones/drivelan-logo.jpg` (adaptação de formatos decidida aqui ou na Fase 27)
-- [ ] Testes com pytest-qt
+- [x] `drivelan --servico-local <caminho>` para desenvolvimento
+- [x] Instância única por usuário do SO (`QLocalServer` `drivelan-app-<SID ou UID>`, FSD 5.2)
+- [x] Carga das fontes embutidas com `QFontDatabase.addApplicationFont`
+- [x] Carregador da folha QSS central com substituição dos tokens (`recursos/estilo/drivelan.qss`)
+- [x] Barra de título própria de 38 px (FSD 12.1): botões 46 × 38, `startSystemMove`/`startSystemResize`; no Windows, `WM_NCHITTEST` (Snap Layouts) e cantos arredondados via DWM — **parte do Windows escrita, execução pendente na VM**
+- [x] Janela mínima 800 × 600, inicial 1200 × 800; barra lateral 240/64 px; área para painel direito de 320 px
+- [x] `PonteAssincrona` (laço `asyncio` em thread própria, resultados por sinais Qt)
+- [x] Tela "serviço indisponível" com nova tentativa a cada 5 s (FSD 12.2)
+- [x] Estados comuns de lista (carregando, vazio, erro) como componentes
+- [x] Ícone do app a partir de `recursos/icones/drivelan-logo.jpg` (JPG direto como ícone da janela; formatos por plataforma na Fase 27)
+- [x] Testes com pytest-qt
+- [x] (vindo da Fase 5) `POST /local/v1/app/erros` e contingência do app em `log-contingencia/` (FSD 19.1.5)
 
 **Critérios de pronto:** app abre, conecta ao serviço de desenvolvimento, nunca trava; sem cores definidas no código dos widgets.
 
