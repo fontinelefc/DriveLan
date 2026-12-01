@@ -24,6 +24,20 @@ Modelo:
 
 ---
 
+## 2026-12-01 - Tropeços de teste na Fase 7 (visibilidade no Qt e `pkill -f`)
+
+- Sintoma 1: `assert dialogo.isVisible()` falhava logo após abrir o diálogo "Excluir conta" num
+  teste. Causa: `isVisible()` de um widget filho é falso enquanto a janela de cima não está
+  visível (no teste, a janela nunca foi mostrada). Solução: mostrar a janela no teste
+  (`janela.show()`) antes de conferir a visibilidade do diálogo.
+- Sintoma 2: no teste de fumaça manual, o shell terminou com o código 144 ao parar o serviço com
+  `pkill -TERM -f "drivelan-service --console --dados .dev/f7"`. Causa: o padrão aparecia na
+  própria linha de comando do shell que rodava o `pkill`, que se matou junto. Solução: guardar o PID
+  do serviço ao iniciá-lo em segundo plano (`$!`) e usar `kill -TERM <pid>`.
+- Como evitar no futuro: em testes de Qt, mostrar a janela antes de verificar `isVisible()` de
+  filhos (ou usar `isVisibleTo(janela)`); em scripts, parar processos pelo PID guardado, nunca por
+  `pkill -f` com um padrão que também está no comando atual.
+
 ## 2026-11-28 - Falha de segmentação no teste da instância única (lambda em sinal do Qt)
 
 - Sintoma: `uv run pytest tests/app` parava com `Fatal Python error: Segmentation fault` logo

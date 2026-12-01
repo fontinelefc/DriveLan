@@ -39,12 +39,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/drivelan/app/componentes/barra_lateral.py" line="124"/>
+        <location filename="../../src/drivelan/app/componentes/barra_lateral.py" line="135"/>
         <source>Expandir menu</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/drivelan/app/componentes/barra_lateral.py" line="125"/>
+        <location filename="../../src/drivelan/app/componentes/barra_lateral.py" line="136"/>
         <source>Recolher menu</source>
         <translation type="unfinished"></translation>
     </message>
@@ -70,6 +70,106 @@
     <message>
         <location filename="../../src/drivelan/app/componentes/barra_titulo.py" line="63"/>
         <source>Restaurar</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Contas</name>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="46"/>
+        <source>Use de 3 a 32 caracteres: letras, números, ponto, hífen ou sublinhado.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="47"/>
+        <source>Este nome já está em uso neste computador.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="48"/>
+        <source>O PIN deve ter exatamente 4 números.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="49"/>
+        <source>Os PINs não conferem.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="50"/>
+        <source>Conta criada com sucesso. Faça login para continuar.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="53"/>
+        <source>Nome de usuário ou PIN incorreto. Tentativas restantes: {n}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="54"/>
+        <source>PIN incorreto. Tentativas restantes: {n}.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="59"/>
+        <source>Conta bloqueada após 5 tentativas incorretas. Procure o Administrador do Aplicativo para redefinir seu PIN.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="60"/>
+        <source>Escolha um PIN diferente do temporário.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="61"/>
+        <source>Sua sessão terminou. Entre novamente.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="64"/>
+        <source>Sua conta foi aberta em outra sessão deste computador.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/comum/contas.py" line="69"/>
+        <source>Você ainda é dono de pastas. Apague-as antes de excluir a conta.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ControladorSessao</name>
+    <message>
+        <location filename="../../src/drivelan/app/controladores/controlador_sessao.py" line="376"/>
+        <source>PIN alterado.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/controladores/controlador_sessao.py" line="410"/>
+        <source>Nome alterado.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>DialogoExcluirConta</name>
+    <message>
+        <location filename="../../src/drivelan/app/telas/dialogo_excluir_conta.py" line="18"/>
+        <location filename="../../src/drivelan/app/telas/dialogo_excluir_conta.py" line="29"/>
+        <source>Excluir conta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/dialogo_excluir_conta.py" line="21"/>
+        <source>Digite seu PIN para excluir a conta. Esta ação não pode ser desfeita.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/dialogo_excluir_conta.py" line="28"/>
+        <source>Cancelar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/dialogo_excluir_conta.py" line="38"/>
+        <source>PIN (4 dígitos)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -100,8 +200,8 @@
 <context>
     <name>JanelaPrincipal</name>
     <message>
-        <location filename="../../src/drivelan/app/telas/janela_principal.py" line="48"/>
-        <location filename="../../src/drivelan/app/telas/janela_principal.py" line="53"/>
+        <location filename="../../src/drivelan/app/telas/janela_principal.py" line="80"/>
+        <location filename="../../src/drivelan/app/telas/janela_principal.py" line="86"/>
         <source>DriveLan</source>
         <translation type="unfinished"></translation>
     </message>
@@ -155,15 +255,23 @@
     </message>
 </context>
 <context>
-    <name>PainelConectado</name>
+    <name>PainelInicio</name>
     <message>
-        <location filename="../../src/drivelan/app/telas/painel_conectado.py" line="17"/>
-        <source>Conectado ao serviço do DriveLan</source>
+        <location filename="../../src/drivelan/app/telas/painel_inicio.py" line="29"/>
+        <source>Conta: {nome}</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../src/drivelan/app/telas/painel_conectado.py" line="33"/>
-        <source>Versão {versao} · {host}</source>
+        <location filename="../../src/drivelan/app/telas/painel_inicio.py" line="30"/>
+        <source>Computador: {host}</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PinSegmentado</name>
+    <message>
+        <location filename="../../src/drivelan/app/componentes/pin_segmentado.py" line="49"/>
+        <source>Dígito {n} do PIN</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -212,6 +320,171 @@
     <message>
         <location filename="../../src/drivelan/comum/protocolo.py" line="133"/>
         <source>Não foi possível concluir a ação. Tente novamente. Se o problema continuar, procure o TI. Código: {codigo}</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TelaAutenticacao</name>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_autenticacao.py" line="56"/>
+        <source>DriveLan</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TelaCadastro</name>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_cadastro.py" line="18"/>
+        <location filename="../../src/drivelan/app/telas/tela_cadastro.py" line="25"/>
+        <source>Criar conta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_cadastro.py" line="22"/>
+        <source>Nome de usuário</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_cadastro.py" line="23"/>
+        <source>PIN (4 dígitos)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_cadastro.py" line="24"/>
+        <source>Confirmar PIN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_cadastro.py" line="26"/>
+        <source>Voltar</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TelaConfiguracoesUsuario</name>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="47"/>
+        <source>Configurações de usuário</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="55"/>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="69"/>
+        <source>Salvar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="57"/>
+        <source>Alterar nome</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="58"/>
+        <source>Nome de usuário</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="71"/>
+        <source>Alterar PIN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="72"/>
+        <source>PIN atual</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="73"/>
+        <source>Novo PIN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="74"/>
+        <source>Confirmar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="81"/>
+        <source>Sair da conta</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_configuracoes_usuario.py" line="82"/>
+        <source>Excluir minha conta</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TelaDesbloqueio</name>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_desbloqueio.py" line="22"/>
+        <source>Desbloquear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_desbloqueio.py" line="27"/>
+        <source>PIN (4 dígitos)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_desbloqueio.py" line="28"/>
+        <source>Entrar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_desbloqueio.py" line="29"/>
+        <source>Entrar com outra conta</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TelaLogin</name>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_login.py" line="18"/>
+        <source>Entrar no DriveLan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_login.py" line="21"/>
+        <source>Nome de usuário</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_login.py" line="22"/>
+        <source>PIN (4 dígitos)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_login.py" line="23"/>
+        <source>Entrar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_login.py" line="24"/>
+        <source>Criar conta</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TelaTrocaPin</name>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_troca_pin.py" line="20"/>
+        <source>Troque seu PIN temporário</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_troca_pin.py" line="23"/>
+        <source>Novo PIN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_troca_pin.py" line="24"/>
+        <source>Confirmar novo PIN</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/drivelan/app/telas/tela_troca_pin.py" line="25"/>
+        <source>Salvar</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

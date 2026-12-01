@@ -12,7 +12,7 @@ from typing import Any, Self
 
 import aiohttp
 
-from drivelan.comum.protocolo import PREFIXO_LOCAL, ErroProtocolo
+from drivelan.comum.protocolo import CABECALHO_SESSAO, PREFIXO_LOCAL, ErroProtocolo
 
 URL_BASE = "http://drivelan-local"
 """Host fictício: o conector decide o destino (socket ou pipe); o nome nunca é resolvido."""
@@ -31,6 +31,11 @@ def criar_conector(endereco: str) -> aiohttp.BaseConnector:
 def url_local(rota: str) -> str:
     """URL de uma rota do canal local (`"estado"` → `http://drivelan-local/local/v1/estado`)."""
     return f"{URL_BASE}{PREFIXO_LOCAL}/{rota.lstrip('/')}"
+
+
+def cabecalhos_sessao(token: str) -> dict[str, str]:
+    """Cabeçalho `X-DriveLan-Sessao` das rotas que exigem sessão de conta (FSD 15.5)."""
+    return {CABECALHO_SESSAO: token}
 
 
 class ErroCanalLocal(Exception):

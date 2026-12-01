@@ -1,4 +1,4 @@
-"""Testes da janela principal e dos componentes da Fase 6 (FSD 12.1 e 12.2)."""
+"""Testes da janela principal e dos componentes das Fases 6 e 7 (FSD 12.1 e 12.2)."""
 
 from collections.abc import Iterator
 
@@ -104,12 +104,45 @@ def test_telas_e_estrutura(janela: JanelaPrincipal) -> None:
     janela.mostrar_servico_indisponivel()
     assert janela.tela_atual is Tela.SERVICO_INDISPONIVEL
     assert janela.servico_indisponivel.texto.text() == TEXTO_INDISPONIVEL
-    janela.mostrar_conectado("1.2.3", "pc-01")
-    assert janela.tela_atual is Tela.CONECTADO
+    # Telas de autenticação ocupam a área toda; as da conta mostram a barra lateral.
+    janela.mostrar_login()
+    assert janela.tela_atual is Tela.LOGIN
+    assert not janela.barra_lateral.isVisible()
+    janela.mostrar_inicio("joao", "pc-01")
+    assert janela.tela_atual is Tela.INICIO
     assert janela.barra_lateral.isVisible()
-    assert janela.painel_conectado.titulo.text() == "Conectado ao serviço do DriveLan"
-    assert janela.painel_conectado.detalhes.text() == "Versão 1.2.3 · pc-01"
+    assert janela.painel_inicio.conta.text() == "Conta: joao"
+    assert janela.painel_inicio.computador.text() == "Computador: pc-01"
+    assert janela.barra_lateral.botao("inicio").property("atual") is True
+    janela.mostrar_configuracoes_usuario("joao")
+    assert janela.tela_atual is Tela.CONFIGURACOES_USUARIO
+    assert janela.configuracoes_usuario.nome.text() == "joao"
+    assert janela.barra_lateral.botao("configuracoes_usuario").property("atual") is True
     assert janela.painel_direito.width() == 320 and not janela.painel_direito.isVisible()
+
+
+def test_itens_ativos_na_janela_sao_inicio_e_configuracoes_de_usuario(
+    janela: JanelaPrincipal,
+) -> None:
+    ativos = {
+        item.chave
+        for item in [*itens_principais(), *itens_rodape()]
+        if janela.barra_lateral.botao(item.chave).isEnabled()
+    }
+    assert ativos == {"inicio", "configuracoes_usuario"}
+
+
+def test_fechar_pode_so_ocultar(qtbot: QtBot, janela: JanelaPrincipal) -> None:
+    fechadas: list[bool] = []
+    janela.fechada_de_vez.connect(lambda: fechadas.append(True))
+    janela.definir_ao_fechar(lambda: True)
+    janela.barra_titulo.botao_fechar.click()
+    qtbot.waitUntil(lambda: not janela.isVisible())
+    assert fechadas == []
+    janela.show()
+    janela.definir_ao_fechar(lambda: False)
+    janela.close()
+    assert fechadas == [True]
 
 
 def test_barra_lateral_itens_da_secao_12_2_desativados(qtbot: QtBot) -> None:
@@ -145,7 +178,7 @@ def test_barra_lateral_recolhe_e_expande(qtbot: QtBot) -> None:
 def test_janela_estreita_recolhe_e_volta_a_preferencia(
     qtbot: QtBot, janela: JanelaPrincipal
 ) -> None:
-    janela.mostrar_conectado("1", "pc")
+    janela.mostrar_inicio("joao", "pc")
     janela.resize(900, 700)
     qtbot.waitUntil(lambda: janela.barra_lateral.width() == 64)
     assert not janela.barra_lateral.botao_recolher.isEnabled()

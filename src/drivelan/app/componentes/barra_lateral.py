@@ -1,8 +1,8 @@
 """Barra lateral de navegação (FSD 12.1 e 12.2): 240 px, recolhível para 64 px.
 
 Itens da seção 12.2: Início, Minhas pastas, Pastas que acesso, Pastas da rede, Transferências e,
-no rodapé, Configurações de usuário e Configurações do app. Na Fase 6 os itens ficam desativados:
-as telas de cada um chegam nas fases seguintes.
+no rodapé, Configurações de usuário e Configurações do app. Cada item fica desativado até a fase
+que constrói a sua tela (`ativar_itens`); na Fase 7, Início e Configurações de usuário.
 
 A barra recolhe pelo botão de menu ou sozinha quando a janela fica estreita (`definir_estreita`);
 ao alargar a janela, volta à escolha do usuário.
@@ -91,7 +91,7 @@ class BarraLateral(QFrame):
         botao = QPushButton(item.texto, self)
         botao.setObjectName("itemNavegacao")
         botao.setToolTip(item.texto)
-        botao.setEnabled(False)  # Fase 6: as telas de cada item chegam nas próximas fases
+        botao.setEnabled(False)  # ativado quando a tela do item existir (`ativar_itens`)
         botao.clicked.connect(lambda: self.item_escolhido.emit(item.chave))
         self._botoes[item.chave] = (botao, item.texto)
         return botao
@@ -102,6 +102,17 @@ class BarraLateral(QFrame):
 
     def botao(self, chave: str) -> QPushButton:
         return self._botoes[chave][0]
+
+    def ativar_itens(self, chaves: set[str]) -> None:
+        for chave, (botao, _texto) in self._botoes.items():
+            botao.setEnabled(chave in chaves)
+
+    def marcar_atual(self, chave: str | None) -> None:
+        """Destaca o item da tela em exibição (seletor `[atual="true"]` da QSS)."""
+        for item, (botao, _texto) in self._botoes.items():
+            botao.setProperty("atual", item == chave)
+            botao.style().unpolish(botao)
+            botao.style().polish(botao)
 
     def alternar(self) -> None:
         """Botão de menu: recolhe ou expande (enquanto a janela está estreita, fica recolhida)."""

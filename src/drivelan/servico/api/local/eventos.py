@@ -1,8 +1,10 @@
 """`GET /local/v1/eventos`: WebSocket de eventos do canal local (FSD 23.8).
 
-Nesta fase o WebSocket só é aberto com a identidade do usuário do SO e mantido vivo por ping a
-cada 30 segundos (FSD 23.5). Os eventos (sessão, notificações, transferências, `mostrar_lixeira_so`)
-e o vínculo com a sessão de conta entram nas fases que os produzem (7 em diante).
+O WebSocket é aberto com a identidade do usuário do SO (sessão "C ou SO") e mantido vivo por ping
+a cada 30 segundos (FSD 23.5). O WebSocket do processo do app mantém a sessão de conta desse
+processo (fechado por mais de 60 s, a sessão termina, FSD 15.5) e recebe os eventos dela, como
+`sessao_encerrada` (Fase 7). Notificações, transferências e `mostrar_lixeira_so` entram nas fases
+que os produzem.
 """
 
 from aiohttp import WSMsgType, web

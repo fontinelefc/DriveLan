@@ -5,9 +5,12 @@ Ciclo:
 1. `GET /local/v1/estado`. Sem resposta, resposta fora do formato ou `pronto: false` → tela
    "serviço indisponível" e nova tentativa em 5 segundos.
 2. Com o serviço pronto, abre o WebSocket de eventos `GET /local/v1/eventos` (só com a identidade
-   do usuário do SO, permitido pela seção 23.8) e mostra a janela conectada.
+   do usuário do SO, permitido pela seção 23.8) e emite `conectado(estado)`: a partir daí, o
+   `ControladorSessao` decide a tela (login, desbloqueio...).
 3. As mensagens do WebSocket viram `PonteAssincrona.evento_recebido`. Quando o WebSocket fecha
-   (serviço parado), volta ao passo 1.
+   (serviço parado), emite `desconectado` e volta ao passo 1.
+
+O WebSocket deste processo também mantém viva a sessão de conta do app (FSD 15.5).
 
 Ao conectar, os erros guardados na contingência do app são enviados ao serviço (FSD 19.1.5).
 """
@@ -51,6 +54,9 @@ async def abrir_eventos(cliente: ClienteCanalLocal) -> aiohttp.ClientWebSocketRe
 
 class ControladorConexao(QObject):
     situacao_mudou = Signal(str)
+    conectado = Signal(object)
+    """`EstadoServico` do serviço que acabou de conectar."""
+    desconectado = Signal()
 
     def __init__(
         self,
@@ -111,8 +117,8 @@ class ControladorConexao(QObject):
     def _ao_abrir_eventos(self, estado: EstadoServico, ws: aiohttp.ClientWebSocketResponse) -> None:
         if self._parado:
             return
-        self._janela.mostrar_conectado(estado.versao, estado.host)
         self._mudar(SituacaoConexao.CONECTADO)
+        self.conectado.emit(estado)
         if self._log is not None:
             self._log.enviar_contingencia()
         tarefa = self._executar(self._ponte.executar(lambda _cliente: self._ler_eventos(ws)))
@@ -136,8 +142,11 @@ class ControladorConexao(QObject):
     def _ao_perder_servico(self, _erro: object) -> None:
         if self._parado:
             return
+        estava_conectado = self._situacao is SituacaoConexao.CONECTADO
         self._janela.mostrar_servico_indisponivel()
         self._mudar(SituacaoConexao.INDISPONIVEL)
+        if estava_conectado:
+            self.desconectado.emit()
         self._temporizador.start()
 
     def _mudar(self, situacao: SituacaoConexao) -> None:

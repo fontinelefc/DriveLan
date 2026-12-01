@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import threading
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -42,11 +43,20 @@ def ponte(qapp: object, pasta_curta: Path) -> Iterator[PonteAssincrona]:
 # ---------------------------------------------------------------- serviço falso
 
 
+@dataclass(frozen=True)
+class PedidoRecebido:
+    metodo: str
+    rota: str
+    corpo: Any
+    sessao: str | None
+
+
 class ServicoFalso:
     """Canal local mínimo (estado, eventos e app/erros) num socket Unix, em thread própria.
 
-    Os testes do app não importam o serviço real (`servico/` e `app/` são separados); o teste de
-    integração em `tests/integracao/` usa o `drivelan-service` de verdade.
+    As demais rotas respondem o que o teste roteirizar em `responder(metodo, rota, status, corpo)`
+    e ficam registradas em `pedidos`. Os testes do app não importam o serviço real (`servico/` e
+    `app/` são separados); os testes de `tests/integracao/` usam o `drivelan-service` de verdade.
     """
 
     def __init__(self, endereco: Path) -> None:
@@ -59,13 +69,34 @@ class ServicoFalso:
         self._thread.start()
         self._runner: web.AppRunner | None = None
         self._sockets: set[web.WebSocketResponse] = set()
+        self.roteiro: dict[tuple[str, str], tuple[int, Any]] = {}
+        self.pedidos: list[PedidoRecebido] = []
 
     def _aplicacao(self) -> web.Application:
         aplicacao = web.Application()
         aplicacao.router.add_get("/local/v1/estado", self._estado)
         aplicacao.router.add_get("/local/v1/eventos", self._eventos)
         aplicacao.router.add_post("/local/v1/app/erros", self._erros)
+        aplicacao.router.add_route("*", "/local/v1/{rota:.+}", self._roteirizada)
         return aplicacao
+
+    def responder(self, metodo: str, rota: str, status: int, corpo: Any) -> None:
+        self.roteiro[(metodo, rota)] = (status, corpo)
+
+    def pedidos_para(self, metodo: str, rota: str) -> list[PedidoRecebido]:
+        return [p for p in self.pedidos if (p.metodo, p.rota) == (metodo, rota)]
+
+    async def _roteirizada(self, pedido: web.Request) -> web.Response:
+        rota = pedido.match_info["rota"]
+        corpo = await pedido.json() if pedido.can_read_body else None
+        self.pedidos.append(
+            PedidoRecebido(pedido.method, rota, corpo, pedido.headers.get("X-DriveLan-Sessao"))
+        )
+        status, resposta = self.roteiro.get(
+            (pedido.method, rota),
+            (404, erro_protocolo("nao_encontrado", "Não foi possível concluir a ação.")),
+        )
+        return web.json_response(resposta, status=status)
 
     async def _estado(self, _pedido: web.Request) -> web.Response:
         return web.json_response(
@@ -143,3 +174,8 @@ def servico_falso(pasta_curta: Path) -> Iterator[ServicoFalso]:
 
 def evento_de_teste() -> dict[str, Any]:
     return MensagemEvento.criar("teste", {"n": 1}).para_json()
+
+
+def erro_protocolo(codigo: str, mensagem: str, **dados: Any) -> dict[str, Any]:
+    """Corpo de erro no formato da seção 23.6."""
+    return {"erro": {"codigo": codigo, "mensagem": mensagem, "dados": dados}}

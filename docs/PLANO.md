@@ -165,15 +165,15 @@ entrada executam; teste automático confirma que `servico/` e `app/` não se imp
 
 **Checklist**
 
-- [ ] Regras e repositórios de conta e identidade; Argon2id (64 MiB, 3 iterações, paralelismo 1) fora do laço principal
-- [ ] Rotas `/local/v1/contas`, `/sessao`, `/sessao/desbloquear`, `/conta/pin`, `/conta/nome`, `/conta`
-- [ ] Token de sessão vinculado à conta, ao usuário do SO e ao processo (PID + horário de criação); expiração pelo WebSocket local fechado > 60 s
-- [ ] Login com nome inexistente indistinguível (contador fictício em memória, hash fictício)
-- [ ] Bloqueio após 5 erros (fluxo 13.4) numa transação; uma sessão por conta (FSD 14.4)
-- [ ] Troca obrigatória de PIN temporário; alterar nome (com histórico) e PIN; excluir conta
-- [ ] Telas de login, cadastro, troca obrigatória e desbloqueio com PIN segmentado (DESIGN.md)
-- [ ] Fechar a janela mantém a sessão; reabrir exige PIN (FSD 15.3)
-- [ ] Auditoria dos eventos de conta (gravação simples; consulta na Fase 9)
+- [x] Regras e repositórios de conta e identidade; Argon2id (64 MiB, 3 iterações, paralelismo 1) fora do laço principal
+- [x] Rotas `/local/v1/contas`, `/sessao`, `/sessao/desbloquear`, `/conta/pin`, `/conta/nome`, `/conta`
+- [x] Token de sessão vinculado à conta, ao usuário do SO e ao processo (PID + horário de criação); expiração pelo WebSocket local fechado > 60 s
+- [x] Login com nome inexistente indistinguível (contador fictício em memória, hash fictício)
+- [x] Bloqueio após 5 erros (fluxo 13.4) numa transação; uma sessão por conta (FSD 14.4)
+- [x] Troca obrigatória de PIN temporário; alterar nome (com histórico) e PIN; excluir conta
+- [x] Telas de login, cadastro, troca obrigatória e desbloqueio com PIN segmentado (DESIGN.md), mais Configurações de usuário (12.12) e o diálogo "Excluir conta"
+- [x] Fechar a janela mantém a sessão; reabrir exige PIN (FSD 15.3) — sem bandeja até a Fase 23: a janela é ocultada e rodar `drivelan` de novo abre o desbloqueio (decisão do usuário)
+- [x] Auditoria dos eventos de conta (gravação simples; consulta na Fase 9)
 
 **Critérios de pronto:** critérios funcionais de "Cadastro e login" (FSD 26.2) cobertos em testes e verificados no app.
 

@@ -13,6 +13,7 @@ from drivelan.app.controladores.controlador_conexao import (
 )
 from drivelan.app.ponte_assincrona import PonteAssincrona
 from drivelan.app.telas.janela_principal import JanelaPrincipal, Tela
+from drivelan.comum.canal_local import EstadoServico
 from drivelan.comum.protocolo import MensagemEvento
 
 INTERVALO_TESTE_MS = 100
@@ -58,14 +59,19 @@ def test_conecta_quando_o_servico_aparece_e_volta_a_indisponivel_quando_cai(
     controlador.iniciar()
     qtbot.waitUntil(lambda: controlador.situacao is SituacaoConexao.INDISPONIVEL, timeout=5000)
     servico_falso.iniciar()
+    estados: list[object] = []
+    quedas: list[bool] = []
+    controlador.conectado.connect(estados.append)
+    controlador.desconectado.connect(lambda: quedas.append(True))
     qtbot.waitUntil(lambda: controlador.situacao is SituacaoConexao.CONECTADO, timeout=5000)
-    assert janela.tela_atual is Tela.CONECTADO
-    assert janela.painel_conectado.detalhes.text() == "Versão 9.9.9 · pc-teste"
+    qtbot.waitUntil(lambda: bool(estados), timeout=3000)
+    assert isinstance(estados[0], EstadoServico) and estados[0].host == "pc-teste"
     qtbot.waitUntil(lambda: servico_falso.conexoes_eventos == 1, timeout=3000)
 
     servico_falso.parar()
     qtbot.waitUntil(lambda: controlador.situacao is SituacaoConexao.INDISPONIVEL, timeout=5000)
     assert janela.tela_atual is Tela.SERVICO_INDISPONIVEL
+    assert quedas == [True]
 
     servico_falso.iniciar()
     qtbot.waitUntil(lambda: controlador.situacao is SituacaoConexao.CONECTADO, timeout=5000)

@@ -12,9 +12,15 @@ import pytest
 from pytestqt.qtbot import QtBot
 
 from drivelan.app.controladores.controlador_conexao import ControladorConexao, SituacaoConexao
+from drivelan.app.controladores.controlador_sessao import ControladorSessao
 from drivelan.app.log_app import Contingencia, LogApp
 from drivelan.app.ponte_assincrona import PonteAssincrona
 from drivelan.app.telas.janela_principal import JanelaPrincipal, Tela
+from drivelan.comum.contas import (
+    mensagem_conta_criada,
+    mensagem_login_incorreto,
+    mensagem_sessao_terminou,
+)
 from drivelan.comum.diretorios import diretorios_servico
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="sinais e socket Unix (Linux)")
@@ -67,6 +73,9 @@ def test_app_conecta_perde_e_reconecta_ao_servico_real(
     contingencia = Contingencia(pasta_curta / "log-contingencia")
     log = LogApp(ponte, contingencia, saida=io.StringIO())
     controlador = ControladorConexao(ponte, janela, log, intervalo_ms=200)
+    sessao = ControladorSessao(ponte, janela)
+    controlador.conectado.connect(sessao.ao_conectar)
+    controlador.desconectado.connect(sessao.ao_desconectar)
     try:
         controlador.iniciar()
         qtbot.waitUntil(lambda: janela.tela_atual is Tela.SERVICO_INDISPONIVEL)
@@ -80,7 +89,7 @@ def test_app_conecta_perde_e_reconecta_ao_servico_real(
         qtbot.waitUntil(
             lambda: controlador.situacao is SituacaoConexao.CONECTADO, timeout=TEMPO_LIMITE_MS
         )
-        assert janela.tela_atual is Tela.CONECTADO
+        assert janela.tela_atual is Tela.LOGIN
         # Ao conectar, a contingência é enviada e gravada no log do serviço com a origem `app`.
         qtbot.waitUntil(lambda: codigo in servico.texto_do_log(), timeout=TEMPO_LIMITE_MS)
         assert f" | ERRO | app | Erro inesperado no app | usuario_so={os.getuid()}" in (
@@ -95,6 +104,66 @@ def test_app_conecta_perde_e_reconecta_ao_servico_real(
         servico.iniciar()
         qtbot.waitUntil(
             lambda: controlador.situacao is SituacaoConexao.CONECTADO, timeout=TEMPO_LIMITE_MS
+        )
+    finally:
+        controlador.parar()
+        ponte.encerrar()
+        servico.parar()
+
+
+def test_app_cadastra_entra_troca_nome_e_sai_com_o_servico_real(
+    qtbot: QtBot, servico: Servico
+) -> None:
+    ponte = PonteAssincrona(servico.diretorios.canal_local, tempo_limite=10)
+    janela = JanelaPrincipal()
+    qtbot.addWidget(janela)
+    controlador = ControladorConexao(ponte, janela, intervalo_ms=200)
+    sessao = ControladorSessao(ponte, janela)
+    controlador.conectado.connect(sessao.ao_conectar)
+    controlador.desconectado.connect(sessao.ao_desconectar)
+    try:
+        servico.iniciar()
+        controlador.iniciar()
+        qtbot.waitUntil(lambda: janela.tela_atual is Tela.LOGIN, timeout=TEMPO_LIMITE_MS)
+
+        janela.mostrar_cadastro()
+        sessao.cadastrar("Ana", "1357", "1357")
+        qtbot.waitUntil(
+            lambda: janela.tela_login.mensagem.text() == mensagem_conta_criada(),
+            timeout=TEMPO_LIMITE_MS,
+        )
+        assert janela.tela_login.nome.text() == "Ana"
+
+        sessao.entrar("ana", "1357")
+        qtbot.waitUntil(lambda: janela.tela_atual is Tela.INICIO, timeout=TEMPO_LIMITE_MS)
+        assert janela.painel_inicio.conta.text() == "Conta: Ana"
+
+        janela.mostrar_configuracoes_usuario("Ana")
+        sessao.trocar_nome("ana.souza")
+        qtbot.waitUntil(
+            lambda: janela.configuracoes_usuario.mensagem_nome.text() == "Nome alterado.",
+            timeout=TEMPO_LIMITE_MS,
+        )
+
+        sessao.sair()
+        assert janela.tela_atual is Tela.LOGIN
+        sessao.entrar("ana.souza", "0000")
+        qtbot.waitUntil(
+            lambda: janela.tela_login.mensagem.text() == mensagem_login_incorreto(4),
+            timeout=TEMPO_LIMITE_MS,
+        )
+        sessao.entrar("ana.souza", "1357")
+        qtbot.waitUntil(lambda: janela.tela_atual is Tela.INICIO, timeout=TEMPO_LIMITE_MS)
+
+        # Parar o serviço derruba a sessão; ao voltar, o app pede login de novo (FSD 15.7).
+        servico.parar()
+        qtbot.waitUntil(
+            lambda: controlador.situacao is SituacaoConexao.INDISPONIVEL, timeout=TEMPO_LIMITE_MS
+        )
+        servico.iniciar()
+        qtbot.waitUntil(
+            lambda: janela.tela_login.mensagem.text() == mensagem_sessao_terminou(),
+            timeout=TEMPO_LIMITE_MS,
         )
     finally:
         controlador.parar()

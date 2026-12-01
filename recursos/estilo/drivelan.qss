@@ -142,6 +142,139 @@ QPushButton[variante="fantasma"]:hover {
     color: @texto;
 }
 
+/* Link de texto ("Criar conta", "Voltar", "Entrar com outra conta"). */
+QPushButton[variante="link"] {
+    background-color: transparent;
+    border: none;
+    color: @primaria;
+    font-weight: 500;
+    padding: 4px 0px;
+}
+
+QPushButton[variante="link"]:hover {
+    color: @terciaria;
+    text-decoration: underline;
+}
+
+QPushButton[variante="link"]:focus {
+    color: @terciaria;
+}
+
+/* Ação destrutiva ("Excluir minha conta", "Excluir conta"). */
+QPushButton[variante="perigo"] {
+    background-color: @fundo-painel;
+    border: 1px solid @status-erro;
+    color: @status-erro;
+}
+
+QPushButton[variante="perigo"]:hover {
+    background-color: @fundo-elevado;
+}
+
+QPushButton[variante="perigo"]:disabled {
+    border-color: @borda;
+    color: @status-offline;
+}
+
+/* ------------------------------------------------------- barras de rolagem */
+
+QScrollBar:vertical {
+    background-color: @fundo-base;
+    width: 10px;
+    margin: 0px;
+}
+
+QScrollBar:horizontal {
+    background-color: @fundo-base;
+    height: 10px;
+    margin: 0px;
+}
+
+QScrollBar::handle:vertical,
+QScrollBar::handle:horizontal {
+    background-color: @borda;
+    border-radius: 5px;
+    min-height: 32px;
+    min-width: 32px;
+}
+
+QScrollBar::handle:vertical:hover,
+QScrollBar::handle:horizontal:hover {
+    background-color: @texto-suave;
+}
+
+QScrollBar::add-line,
+QScrollBar::sub-line {
+    background: none;
+    border: none;
+    width: 0px;
+    height: 0px;
+}
+
+QScrollBar::add-page,
+QScrollBar::sub-page {
+    background: none;
+}
+
+/* ------------------------------------------------------------ campos */
+
+QLineEdit {
+    background-color: @fundo-painel;
+    color: @texto;
+    border: 1px solid @borda;
+    border-radius: @raio-controle;
+    padding: 10px 12px;
+    selection-background-color: @primaria;
+    selection-color: @texto;
+}
+
+QLineEdit:focus {
+    border-color: @terciaria;
+}
+
+QLineEdit:disabled {
+    color: @texto-suave;
+}
+
+#rotuloCampo {
+    color: @texto-suave;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+/* PIN segmentado: 48 × 56 px, JetBrains Mono 22px (docs/DESIGN.md). */
+#caixaPin {
+    background-color: @fundo-painel;
+    color: @texto;
+    border: 1px solid @borda;
+    border-radius: @raio-controle;
+    padding: 0px;
+    font-family: @fonte-mono;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+#caixaPin:focus {
+    border: 2px solid @terciaria;
+}
+
+#caixaPin[erro="true"] {
+    border: 2px solid @status-erro;
+}
+
+#mensagemFormulario {
+    font-size: 13px;
+}
+
+#mensagemFormulario[tipo="erro"] {
+    color: @status-erro;
+}
+
+#mensagemFormulario[tipo="sucesso"] {
+    color: @status-online;
+}
+
 /* ------------------------------------------------- barra lateral (240/64px) */
 
 #barraLateral {
@@ -185,7 +318,12 @@ QPushButton[variante="fantasma"]:hover {
 }
 
 #itemNavegacao:disabled {
-    color: @texto-suave;
+    color: @status-offline;
+}
+
+#itemNavegacao[atual="true"] {
+    background-color: @fundo-elevado;
+    color: @texto;
 }
 
 #divisorBarraLateral {
@@ -200,8 +338,14 @@ QPushButton[variante="fantasma"]:hover {
 #estadoVazio,
 #estadoErro,
 #estadoServicoIndisponivel,
-#painelConectado {
+#painelInicio,
+#conteudoPagina,
+#rolagemPagina {
     background-color: @fundo-base;
+}
+
+#rolagemPagina {
+    border: none;
 }
 
 #painelDireito {
@@ -209,10 +353,46 @@ QPushButton[variante="fantasma"]:hover {
     border-left: 1px solid @borda;
 }
 
-#cartao {
+#cartao,
+#cartaoAutenticacao,
+#cartaoModal {
     background-color: @fundo-painel;
     border: 1px solid @borda;
     border-radius: @raio-cartao;
+}
+
+/* Fundo escuro semitransparente atrás dos modais, sem backdrop-filter (FSD 12.1). */
+#sobreposicaoModal {
+    background-color: @fundo-modal;
+}
+
+#marcaAutenticacao {
+    font-size: 20px;
+    font-weight: 700;
+    color: @texto;
+}
+
+#tituloAutenticacao,
+#tituloPagina {
+    font-size: 24px;
+    font-weight: 600;
+    color: @texto;
+}
+
+#tituloSecao {
+    font-size: 16px;
+    font-weight: 600;
+    color: @texto;
+}
+
+#nomeContaDesbloqueio {
+    font-size: 18px;
+    font-weight: 600;
+    color: @texto;
+}
+
+#textoSuave {
+    color: @texto-suave;
 }
 
 #tituloCartao {

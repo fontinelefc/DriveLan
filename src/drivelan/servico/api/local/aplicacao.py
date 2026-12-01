@@ -5,6 +5,8 @@ negócio (FSD 5.4). Toda resposta de erro segue o formato da seção 23.6, e o u
 pilha, caminhos internos ou mensagens técnicas (FSD 19.1.4).
 """
 
+import asyncio
+import contextlib
 import functools
 import json
 import sys
@@ -15,11 +17,14 @@ from typing import Any, TextIO
 
 from aiohttp import web
 
+from drivelan.comum.contas import TIPO_EVENTO_SESSAO_ENCERRADA, MotivoSessaoEncerrada
 from drivelan.comum.protocolo import (
+    CABECALHO_SESSAO,
     LIMITE_JSON_BYTES,
     PREFIXO_LOCAL,
     CodigoErro,
     ErroProtocolo,
+    MensagemEvento,
     mensagem_erro_interno,
     mensagem_ou_generica,
 )
@@ -29,10 +34,15 @@ from drivelan.servico.plataforma import (
     IdentidadeCliente,
     IdentidadeIndisponivel,
 )
+from drivelan.servico.regras.contas import RegrasContas
+from drivelan.servico.regras.erros import ErroRegra
+from drivelan.servico.regras.sessoes import GerenciadorSessoes, Sessao, SessaoInvalida
 
 ORIGEM_LOG = origem_de(__name__)
 
 Manipulador = Callable[[web.Request], Awaitable[web.StreamResponse]]
+
+_JSON_UTF8 = functools.partial(json.dumps, ensure_ascii=False)
 
 
 @dataclass(slots=True)
@@ -45,29 +55,77 @@ class DependenciasCanal:
     diagnostico: TextIO | None = None
     """Só no modo `--console`: recebe uma linha por conexão identificada (nunca vai para o log)."""
     conexoes_eventos: "RegistroEventos" = field(default_factory=lambda: RegistroEventos())
+    sessoes: GerenciadorSessoes | None = None
+    """Sessões locais de conta (Fase 7); ausente nos testes que só usam rotas sem sessão."""
+    contas: RegrasContas | None = None
+
+    def __post_init__(self) -> None:
+        if self.sessoes is not None:
+            self.conexoes_eventos.ligar_sessoes(self.sessoes)
 
 
 class RegistroEventos:
-    """WebSockets de eventos locais abertos, por usuário do SO (base para as Fases 7 e 23)."""
+    """WebSockets de eventos locais abertos, com a identidade do processo de cada um (FSD 23.8).
+
+    O WebSocket do processo do app é o que mantém viva a sessão local desse processo (FSD 15.5) e
+    o caminho dos eventos da sessão, como `sessao_encerrada`.
+    """
 
     def __init__(self) -> None:
         self._abertos: dict[web.WebSocketResponse, IdentidadeCliente] = {}
+        self._sessoes: GerenciadorSessoes | None = None
+        self._envios: set[asyncio.Task[None]] = set()
+
+    def ligar_sessoes(self, sessoes: GerenciadorSessoes) -> None:
+        self._sessoes = sessoes
+        sessoes.ligar_eventos(self.processo_tem_eventos, self._notificar_fim_de_sessao)
 
     def adicionar(self, ws: web.WebSocketResponse, identidade: IdentidadeCliente) -> None:
         self._abertos[ws] = identidade
+        if self._sessoes is not None:
+            self._sessoes.ao_abrir_eventos(identidade)
 
     def remover(self, ws: web.WebSocketResponse) -> None:
-        self._abertos.pop(ws, None)
+        identidade = self._abertos.pop(ws, None)
+        if identidade is not None and self._sessoes is not None:
+            self._sessoes.ao_fechar_eventos(identidade)
 
     def do_usuario(self, usuario_so: str) -> list[web.WebSocketResponse]:
         return [ws for ws, ident in self._abertos.items() if ident.usuario_so == usuario_so]
 
+    def do_processo(self, identidade: IdentidadeCliente) -> list[web.WebSocketResponse]:
+        return [ws for ws, ident in self._abertos.items() if ident == identidade]
+
+    def processo_tem_eventos(self, identidade: IdentidadeCliente) -> bool:
+        return any(ident == identidade for ident in self._abertos.values())
+
     def __len__(self) -> int:
         return len(self._abertos)
+
+    async def enviar_ao_processo(
+        self, identidade: IdentidadeCliente, mensagem: MensagemEvento
+    ) -> None:
+        for ws in self.do_processo(identidade):
+            if not ws.closed:
+                # O WebSocket pode fechar no meio do envio.
+                with contextlib.suppress(ConnectionError, RuntimeError):
+                    await ws.send_json(mensagem.para_json(), dumps=_JSON_UTF8)
+
+    def _notificar_fim_de_sessao(
+        self, identidade: IdentidadeCliente, motivo: MotivoSessaoEncerrada
+    ) -> None:
+        """Avisa o app com `sessao_encerrada` (chamado pelo gerenciador, dentro do laço)."""
+        mensagem = MensagemEvento.criar(TIPO_EVENTO_SESSAO_ENCERRADA, {"motivo": motivo.value})
+        tarefa = asyncio.get_running_loop().create_task(
+            self.enviar_ao_processo(identidade, mensagem)
+        )
+        self._envios.add(tarefa)
+        tarefa.add_done_callback(self._envios.discard)
 
     async def fechar_todos(self) -> None:
         for ws in list(self._abertos):
             await ws.close()
+            self.remover(ws)
         self._abertos.clear()
 
 
@@ -86,9 +144,6 @@ class ErroRota(Exception):
     @classmethod
     def de_codigo(cls, codigo: CodigoErro, **dados: Any) -> "ErroRota":
         return cls(ErroProtocolo(codigo, mensagem_ou_generica(codigo), dados))
-
-
-_JSON_UTF8 = functools.partial(json.dumps, ensure_ascii=False)
 
 
 def responder_json(dados: object, status: int = 200) -> web.Response:
@@ -123,6 +178,44 @@ async def ler_corpo_json(pedido: web.Request) -> dict[str, Any]:
     if not isinstance(objeto, dict):
         raise ErroRota.de_codigo(CodigoErro.REQUISICAO_INVALIDA)
     return objeto
+
+
+def dependencias_do_pedido(pedido: web.Request) -> DependenciasCanal:
+    return pedido.app[CHAVE_DEPENDENCIAS]
+
+
+def regras_contas(pedido: web.Request) -> RegrasContas:
+    contas = dependencias_do_pedido(pedido).contas
+    if contas is None:
+        raise RuntimeError("canal local sem as regras de contas")
+    return contas
+
+
+def exigir_sessao(pedido: web.Request, *, aceitar_pin_temporario: bool = False) -> Sessao:
+    """Sessão de conta do cabeçalho `X-DriveLan-Sessao`, do mesmo usuário do SO e processo.
+
+    Sem sessão válida: `401 sessao_invalida` (FSD 15.7). Enquanto o PIN temporário não for
+    trocado, só a troca de PIN e a saída são permitidas (FSD 12.4): `403 acesso_negado`.
+    """
+    sessoes = dependencias_do_pedido(pedido).sessoes
+    if sessoes is None:
+        raise SessaoInvalida()
+    sessao = sessoes.validar(pedido.headers.get(CABECALHO_SESSAO), identidade_do_pedido(pedido))
+    if sessao.conta.pin_temporario and not aceitar_pin_temporario:
+        raise ErroRegra(CodigoErro.ACESSO_NEGADO)
+    return sessao
+
+
+def texto_do_corpo(corpo: dict[str, Any], campo: str, limite: int) -> str:
+    """Campo de texto obrigatório com tamanho máximo, ou `400 requisicao_invalida` (FSD 14.2)."""
+    valor = corpo.get(campo)
+    if not isinstance(valor, str) or len(valor) > limite:
+        raise ErroRota.de_codigo(CodigoErro.REQUISICAO_INVALIDA)
+    return valor
+
+
+def texto_opcional_do_corpo(corpo: dict[str, Any], campo: str, limite: int) -> str | None:
+    return None if corpo.get(campo) is None else texto_do_corpo(corpo, campo, limite)
 
 
 # ---------------------------------------------------------------- identidade (FSD 15.5)
@@ -196,7 +289,7 @@ def _middleware_erros(dependencias: DependenciasCanal) -> Any:
     async def tratar_erros(pedido: web.Request, handler: Manipulador) -> web.StreamResponse:
         try:
             return await handler(pedido)
-        except ErroRota as erro:
+        except (ErroRota, ErroRegra) as erro:
             return resposta_erro(erro.erro)
         except web.HTTPException as erro:
             if erro.status < 400:
@@ -222,7 +315,7 @@ def _middleware_erros(dependencias: DependenciasCanal) -> Any:
 
 def criar_aplicacao(dependencias: DependenciasCanal) -> web.Application:
     """Aplicação com as rotas do canal local implementadas até esta fase (FSD 23.8)."""
-    from drivelan.servico.api.local import app_erros, estado, eventos
+    from drivelan.servico.api.local import app_erros, conta, estado, eventos, sessao
 
     aplicacao = web.Application(
         client_max_size=LIMITE_JSON_BYTES,
@@ -233,6 +326,8 @@ def criar_aplicacao(dependencias: DependenciasCanal) -> web.Application:
     aplicacao.router.add_get(f"{PREFIXO_LOCAL}/estado", estado.obter_estado)
     aplicacao.router.add_get(f"{PREFIXO_LOCAL}/eventos", eventos.abrir_eventos)
     aplicacao.router.add_post(f"{PREFIXO_LOCAL}/app/erros", app_erros.registrar_erros)
+    sessao.registrar_rotas(aplicacao.router)
+    conta.registrar_rotas(aplicacao.router)
 
     async def _fechar_eventos(_aplicacao: web.Application) -> None:
         await dependencias.conexoes_eventos.fechar_todos()

@@ -41,3 +41,14 @@ def horario_criacao_processo(pid: int) -> float:
         return float(psutil.Process(pid).create_time())
     except (psutil.Error, OSError) as erro:
         raise IdentidadeIndisponivel(f"processo {pid} indisponível") from erro
+
+
+def processo_ainda_existe(identidade: IdentidadeCliente) -> bool:
+    """O mesmo processo (PID e horário de criação) continua rodando? (FSD 15.5).
+
+    Um PID reaproveitado por outro processo tem outro horário de criação e conta como terminado.
+    """
+    try:
+        return horario_criacao_processo(identidade.pid) == identidade.processo_criado_em
+    except IdentidadeIndisponivel:
+        return False

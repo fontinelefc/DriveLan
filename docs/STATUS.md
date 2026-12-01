@@ -1,10 +1,10 @@
 # Status do projeto DriveLan
 
-**Última atualização:** 28/11/2026 — Fase 6 (app mínimo)
-**Fase atual:** Fase 6 concluída no Fedora. A Fase 5 continua com o **critério de saída da seção
-15.5.1 pendente na VM Windows 11**: por decisão do usuário (28/11/2026), a Fase 6 foi construída
-antes dessa validação, que o usuário fará assim que tiver a VM e cujos resultados enviará para
-registro. A parte Windows da barra de título da Fase 6 também espera a VM.
+**Última atualização:** 01/12/2026 — Fase 7 (contas e sessão)
+**Fase atual:** Fase 7 concluída no Fedora (testes automatizados, integração com o serviço real e
+capturas offscreen); falta o roteiro manual numa tela real (abaixo). A Fase 5 continua com o
+**critério de saída da seção 15.5.1 pendente na VM Windows 11** (adiado pelo usuário em
+28/11/2026), e a parte Windows da barra de título da Fase 6 também espera a VM.
 
 ## Estado atual
 
@@ -23,7 +23,10 @@ seção 6.1, com agendador e canal local seguro (socket Unix com `SO_PEERCRED`; 
 Windows, ainda não executado numa VM). Na Fase 6, o app (`drivelan`) passou a abrir de verdade:
 janela sem moldura com barra de título própria, folha QSS com tokens, fontes embutidas, instância
 única, ponte assíncrona Qt ↔ asyncio, tela "serviço indisponível" com nova tentativa a cada 5 s e
-envio de erros ao log do serviço (com contingência local).
+envio de erros ao log do serviço (com contingência local). Na Fase 7, as contas locais e a sessão:
+cadastro, login (com nome inexistente indistinguível), bloqueio após 5 erros, desbloqueio ao
+reabrir a janela, troca obrigatória do PIN temporário, troca de nome e de PIN, exclusão da conta,
+sessão em memória vinculada ao usuário do SO e ao processo, e as telas com PIN segmentado.
 
 Validação da Fase 1 (17/11/2026):
 
@@ -46,7 +49,7 @@ argon2-cffi 25.1.0, psutil 7.2.2, watchdog 7.1.0, Send2Trash 2.2.0, tomli-w 1.2.
 | 4 | Banco e migrations | ✅ Concluída |
 | 5 | Serviço mínimo (com critério de saída da seção 15.5.1) | 🟡 Concluída no Linux; critério 15.5.1 pendente na VM (adiado pelo usuário) |
 | 6 | App mínimo | ✅ Concluída no Fedora (parte Windows da barra de título pendente na VM) |
-| 7 | Contas e sessão | Pendente |
+| 7 | Contas e sessão | ✅ Concluída no Fedora (roteiro manual numa tela real a fazer pelo usuário) |
 | 8 | Administrador | Pendente |
 | 9 | Auditoria | Pendente |
 | 10 | Rede local | Pendente |
@@ -469,6 +472,182 @@ Decisões desta fase (aprovadas no plano):
 6. Repita os passos 1, 2 e 5 com `QT_QPA_PLATFORM=xcb` (X11) além do padrão (Wayland).
 7. Ao terminar: feche a janela, pare o serviço e apague `.dev/f6`.
 
+## Checklist da Fase 7 — Contas e sessão ✅ (01/12/2026)
+
+- [x] `comum/contas.py`: formato do nome (NFC; 3 a 32; letras Unicode, dígitos, `.`, `-`, `_`) e
+  do PIN (4 dígitos ASCII), textos do FSD (12.3, 12.4, 14.2, 14.4, 15.7 e "PIN incorreto.
+  Tentativas restantes: N." da 12.7, reaproveitado no desbloqueio, na troca de PIN e na exclusão),
+  `MotivoSessaoEncerrada` e o evento local `sessao_encerrada`
+- [x] `servico/regras/credenciais.py`: `HasherPin` Argon2id (64 MiB, 3 iterações, paralelismo 1,
+  sal de 16 bytes) no pool de threads; hash fictício calculado na inicialização
+- [x] `servico/regras/sessoes.py`: token de 32 bytes (base64url), só o SHA-256 em memória; sessão
+  vinculada à conta, ao UID/SID e ao processo (PID + horário de criação); token de outro usuário
+  ou processo → `401 sessao_invalida` e linha no log (sem o token); uma sessão por conta e por
+  processo; fim pelo processo terminado ou pelo WebSocket de eventos do processo fechado > 60 s
+  (tarefa a cada 10 s); `sessao_encerrada` enviada ao processo (`outra_sessao`, `conta_bloqueada`,
+  `expirada`)
+- [x] `servico/regras/contas.py`: cadastro (identidade + conta numa transação), login (contador
+  fictício em memória por 15 min para nomes inexistentes, mesmas respostas e mesmo custo de
+  Argon2), bloqueio no 5º erro numa transação (conta, pastas `desativada_por_bloqueio`,
+  encerramentos cancelados, `cliente_acesso` → `suspenso`, auditoria `conta_bloqueada`,
+  `pasta_desativada` e `encerramento_cancelado`) e fim das sessões; desbloqueio; troca de PIN
+  (obrigatória sem o atual e diferente do temporário; normal com o atual); troca de nome (conta,
+  identidade, histórico, `conta_nome_alterado`); exclusão (sem pastas, com PIN; apaga acessos de
+  cliente, pendências, edições ativas e servidores manuais; `pin_hash` inutilizado; identidade
+  preservada; `conta_excluida`)
+- [x] `servico/regras/auditoria.py` + `dados/repositorios/auditoria.py`: códigos da 17.2 e
+  gravação simples, recusando `detalhes` com chaves de segredo; `dados/repositorios/contas.py`
+- [x] `servico/api/local/sessao.py` e `conta.py`: `POST /contas`, `POST /sessao`,
+  `POST /sessao/desbloquear`, `DELETE /sessao`, `PUT /conta/pin`, `PUT /conta/nome`,
+  `DELETE /conta`; `exigir_sessao` (cabeçalho `X-DriveLan-Sessao`); com PIN temporário pendente,
+  só a troca de PIN e a saída (`403 acesso_negado` nas demais); `ErroRegra` no formato 23.6
+- [x] `RegistroEventos` guarda a identidade completa do processo, avisa o gerenciador de sessões na
+  abertura e no fechamento e envia eventos ao processo
+- [x] App: `componentes/pin_segmentado.py` (48 × 56, oculto, só dígitos, colar, Backspace, erro e
+  tremor), `componentes/formulario.py`, `componentes/dialogo_modal.py` (fundo `@fundo-modal`, sem
+  `backdrop-filter`); telas de login, cadastro, troca obrigatória, desbloqueio, Configurações de
+  usuário (12.12), diálogo "Excluir conta" e Início provisório (conta e computador)
+- [x] `controladores/controlador_sessao.py`: validação de formato antes do envio, mensagens do
+  serviço nas telas, botão desativado durante o envio, tremor do PIN em erro; `401` ou queda do
+  serviço → login com "Sua sessão terminou. Entre novamente."; `sessao_encerrada` → login com o
+  texto do motivo; fechar com sessão oculta a janela e reabrir exige o PIN
+- [x] `controlador_conexao.py` passa a emitir `conectado(estado)` e `desconectado`; a barra
+  lateral ativa Início e Configurações de usuário e destaca o item atual
+- [x] QSS: campos, PIN segmentado, cartões de autenticação e de modal, links, botão de perigo,
+  mensagens, barras de rolagem e item atual da barra lateral — só tokens
+- [x] `recursos/traducoes/drivelan_pt_BR.ts` atualizado com `pyside6-lupdate -no-obsolete`
+  (85 textos; saíram os 2 do painel provisório)
+- [x] Removido `app/telas/painel_conectado.py` (painel provisório da Fase 6, substituído pelo login)
+
+Arquivos principais: `src/drivelan/comum/{contas,canal_local}.py`,
+`src/drivelan/servico/regras/{contas,sessoes,credenciais,auditoria,erros}.py`,
+`src/drivelan/servico/dados/repositorios/{contas,auditoria}.py`,
+`src/drivelan/servico/api/local/{aplicacao,sessao,conta,eventos}.py`,
+`src/drivelan/servico/{inicializacao.py,plataforma/__init__.py}`,
+`src/drivelan/app/{__main__.py,modelos/sessao_local.py}`,
+`src/drivelan/app/controladores/{controlador_sessao,controlador_conexao}.py`,
+`src/drivelan/app/componentes/{pin_segmentado,formulario,dialogo_modal,barra_lateral}.py`,
+`src/drivelan/app/telas/{janela_principal,tela_autenticacao,tela_login,tela_cadastro,
+tela_troca_pin,tela_desbloqueio,tela_configuracoes_usuario,dialogo_excluir_conta,painel_inicio}.py`,
+`recursos/estilo/drivelan.qss`, `recursos/traducoes/drivelan_pt_BR.ts`, testes novos em
+`tests/comum/test_contas.py`, `tests/servico/test_{credenciais,sessoes,regras_contas,
+auditoria_registro,api_contas}.py`, `tests/app/test_{pin_segmentado,controlador_sessao}.py`,
+`tests/integracao/test_contas_servico.py` e ajustes em `tests/app/`, `tests/servico/conftest.py`
+e `tests/integracao/test_app_servico.py`; `docs/PLANO.md`, `docs/ERROS.md`, `docs/INSUMOS.md`.
+
+Validação da Fase 7 no Fedora (01/12/2026):
+
+- `uv run ruff check .` → sem problemas
+- `uv run ruff format --check .` → 137 arquivos formatados
+- `uv run mypy` (estrito) → sem problemas em 89 arquivos
+- `uv run pytest` → 796 testes passando e 5 pulados (os do Windows); repetido 3 vezes sem falhas
+- Integração com o `drivelan-service` real (Argon2 de produção): ciclo completo da conta pelo canal
+  local; dois processos na mesma conta (o primeiro recebe `sessao_encerrada` / `outra_sessao`);
+  fluxo do app (cadastro → login → troca de nome → sair → erro de PIN → login → serviço parado →
+  "Sua sessão terminou")
+- Capturas offscreen conferidas (1200 × 800 e 800 × 600): login com erro, login com sucesso do
+  cadastro, cadastro, troca obrigatória, desbloqueio, Início, Configurações de usuário e o diálogo
+  de exclusão
+- Teste de fumaça com os executáveis reais (`.dev/f7`, apagado depois): o app conectou, a segunda
+  instância saiu com 0, nenhum erro no log do serviço
+- **Não verificado aqui** (sem tela interativa): digitação real no PIN segmentado, foco e tremor
+  numa sessão Wayland/X11 — roteiro manual abaixo
+
+Decisões desta fase (aprovadas no plano):
+
+- Identidades das contas locais com `instalacao_id = "local-pendente"` até a Fase 11, que troca o
+  valor pelo identificador real numa transação (sem migration nova). **A Fase 11 precisa fazer
+  essa troca** (e o `--regenerar-identidade` também).
+- Com sessão ativa, fechar oculta a janela; rodar `drivelan` de novo (instância única) reabre no
+  desbloqueio. Sem sessão, fechar encerra o app. O app usa `setQuitOnLastWindowClosed(False)` e sai
+  pelo sinal `fechada_de_vez` da janela. A bandeja e o modo sem bandeja ficam para a Fase 23.
+- Uma queda do serviço encerra a sessão no app (as sessões vivem só na memória do serviço): ao
+  reconectar, login com "Sua sessão terminou. Entre novamente.".
+- Erros sem código próprio na 23.6: nome inválido → `nome_invalido`; nome em uso →
+  `nome_existente` (409); PIN fora do formato e PIN igual ao temporário → `requisicao_invalida`;
+  conta bloqueada e "Você ainda é dono de pastas…" → `acesso_negado` com `dados.motivo`
+  (`conta_bloqueada` / `possui_pastas`). Nenhum código novo.
+- Login com nome fora do formato (ex.: com espaço) segue o caminho do nome inexistente (contador
+  fictício), sem revelar nada; PIN fora do formato não conta tentativa.
+- Uma sessão por processo do app, além de uma por conta: o mesmo processo entrando em outra conta
+  encerra a anterior sem aviso.
+- O aviso de saída aos servidores remotos na exclusão (13.7, passo 3) e o fechamento das conexões
+  de clientes no bloqueio (13.4, passos 3 e 4) entram com os acessos (Fases 14 e 24); o SQL da
+  exclusão e do bloqueio já trata `pasta`, `pasta_encerramento` e `cliente_*` (testado com linhas
+  inseridas direto no banco).
+- A auditoria grava `conta_nome_alterado` com o nome anterior e o novo; a exibição
+  `nome_atual@host (nome_anterior)` é da consulta (Fase 9).
+- Textos novos fora do FSD: "Entrar no DriveLan", "Troque seu PIN temporário", "Desbloquear",
+  "Conta: {nome}", "Computador: {host}", "Alterar nome", "Alterar PIN", "Nome alterado.",
+  "PIN alterado.", "Digite seu PIN para excluir a conta. Esta ação não pode ser desfeita." e
+  "Dígito {n} do PIN" (nome acessível das caixas). O rótulo do PIN no login e no desbloqueio usa o
+  texto do cadastro, "PIN (4 dígitos)".
+- O PIN segmentado não tem o anel de brilho de 3 px do DESIGN.md (a QSS não tem `box-shadow`): o
+  foco usa borda de 2 px `@terciaria`. O modal não usa `QGraphicsDropShadowEffect` (exigiria cor no
+  código).
+- Nenhuma dependência nova.
+
+### Roteiro manual da Fase 7 no Fedora (a fazer pelo usuário)
+
+0. Endereço do canal local de desenvolvimento:
+
+   ```bash
+   SOCK=$(uv run python -c "from pathlib import Path; from drivelan.comum.diretorios import diretorios_servico; print(diretorios_servico(Path('.dev/f7')).canal_local)")
+   ```
+
+1. Terminal 1: `uv run drivelan-service --console --dados .dev/f7`. Terminal 2:
+   `uv run drivelan --servico-local "$SOCK"`. Esperado: tela "Entrar no DriveLan".
+2. "Criar conta": teste `jo` (nome inválido), PINs diferentes ("Os PINs não conferem.") e depois
+   `joao` com PIN `1234`. Esperado: volta ao login com "Conta criada com sucesso. Faça login para
+   continuar." e o nome preenchido. Tente criar `JOAO` → "Este nome já está em uso neste computador."
+3. Login com PIN errado: "Nome de usuário ou PIN incorreto. Tentativas restantes: 4." e o PIN
+   treme. Repita com um nome que não existe (ex.: `ninguem`): as mensagens são as mesmas.
+4. Login correto → Início ("Conta: joao", "Computador: …") com a barra lateral.
+5. Configurações de usuário: troque o nome para `joao.silva` ("Nome alterado.") e o PIN para `5678`
+   ("PIN alterado."); PIN atual errado mostra as tentativas restantes.
+6. Feche a janela (X): ela some, mas o app continua. No terminal 3, rode o comando do passo 1 do
+   app de novo: a janela volta na tela "Desbloquear" com o nome da conta; entre com o PIN.
+7. "Entrar com outra conta" (no desbloqueio) ou "Sair da conta" (nas configurações) → login.
+8. Outra sessão: com o app logado como `joao.silva` (PIN `5678`), rode num terminal:
+
+   ```bash
+   uv run python - "$SOCK" <<'FIM'
+   import asyncio, sys
+   from drivelan.comum.canal_local import ClienteCanalLocal
+
+   async def principal():
+       async with ClienteCanalLocal(sys.argv[1]) as cliente:
+           await cliente.pedir_json("POST", "sessao", json={"nome": "joao.silva", "pin": "5678"})
+           print("login feito em outro processo")
+
+   asyncio.run(principal())
+   FIM
+   ```
+
+   Esperado: o app volta ao login com "Sua conta foi aberta em outra sessão deste computador."
+9. PIN temporário (o resgate é da Fase 8): com o app no login, marque a conta direto no banco de
+   desenvolvimento e entre com o PIN atual:
+
+   ```bash
+   uv run python - <<'FIM'
+   import sqlite3
+   conexao = sqlite3.connect(".dev/f7/drivelan.db")
+   conexao.execute("UPDATE conta SET pin_temporario = 1 WHERE nome = 'joao.silva'")
+   conexao.commit()
+   FIM
+   ```
+
+   Esperado: "Troque seu PIN temporário"; o mesmo PIN → "Escolha um PIN diferente do
+   temporário."; outro PIN → Início.
+10. Bloqueio: 5 PINs errados → "Conta bloqueada após 5 tentativas incorretas. Procure o
+    Administrador do Aplicativo para redefinir seu PIN."; o PIN certo continua recusado.
+11. Crie outra conta e exclua-a em Configurações de usuário → "Excluir minha conta" (PIN errado
+    mostra as tentativas; PIN certo volta ao login).
+12. Pare o serviço (Ctrl+C) com o app logado e suba de novo: o app mostra o login com "Sua sessão
+    terminou. Entre novamente."
+13. Repita alguns passos com `QT_QPA_PLATFORM=xcb` (X11). Ao terminar, feche o app, pare o serviço e
+    apague `.dev/f7`.
+
 ## Versionamento
 
 O versionamento (commit e push) é feito pelo próprio usuário. Commit da Fase 1 registrado:
@@ -501,7 +680,15 @@ local channel (validated Linux; Windows pipe awaiting VM)`.
 Fase 6 (28/11/2026, branch `develop`): entrega pronta para versionar, conferida com `git status`,
 sem banco, logs, sockets, contingência ou `.dev/`. Arquivos alterados e novos listados no
 checklist da Fase 6. Mensagem sugerida: `Fase 6: app mínimo (janela, QSS, ponte assíncrona,
-instância única, serviço indisponível e erros do app)`.
+instância única, serviço indisponível e erros do app)`. Registrada pelo usuário como
+`9d4ac52 Minimal app (window, QSS, asynchronous bridge, single instance,unavaliable service and app
+errors)`.
+
+Fase 7 (01/12/2026, branch `develop`): entrega pronta para versionar, conferida com `git status`,
+sem banco, logs, sockets, tokens ou `.dev/`. Arquivos alterados, novos e removido
+(`app/telas/painel_conectado.py`, já preparado com `git rm`) listados no checklist da Fase 7.
+Mensagem sugerida: `Fase 7: contas e sessão (cadastro, login, bloqueio, desbloqueio, troca de nome
+e PIN, exclusão e telas com PIN segmentado)`.
 
 ## Observações e pendências conhecidas
 
@@ -518,11 +705,12 @@ instância única, serviço indisponível e erros do app)`.
 
 ## Próximo passo recomendado
 
-1. Versionar a Fase 6 (mensagem sugerida na seção Versionamento) e fazer `git push`.
-2. Rodar o roteiro manual da Fase 6 no Fedora (Wayland e X11).
+1. Versionar a Fase 7 (mensagem sugerida na seção Versionamento) e fazer `git push`.
+2. Rodar o roteiro manual da Fase 7 no Fedora (Wayland e X11) e, se ainda não feito, o da Fase 6.
 3. Quando tiver a VM Windows 11: executar o **roteiro do critério 15.5.1** (Fase 5) e conferir a
    barra de título no Windows 11; enviar os resultados para registro. Se algo falhar, corrigir
    antes de avançar (registrar em `docs/ERROS.md`).
-4. Iniciar a **Fase 7 — Contas e sessão** num chat novo: cadastro, login, desbloqueio, bloqueio
-   após 5 erros, troca de nome e PIN, exclusão, troca obrigatória de PIN e as telas com PIN
-   segmentado (a tela de login substitui o painel provisório da Fase 6).
+4. Iniciar a **Fase 8 — Administrador** num chat novo: `--definir-chave`, Shift + F12 em todas as
+   janelas (inclusive no login), janela terminal 520 × 220, bloqueio crescente RN-58, sessão de
+   administrador e as abas Logs de erros, Resgate de usuários (PIN temporário que reativa conta,
+   pastas e acessos) e a estrutura de Auditoria das pastas.

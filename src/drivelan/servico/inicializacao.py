@@ -33,6 +33,9 @@ from drivelan.servico.api.local.servidor import CanalLocal
 from drivelan.servico.configuracao import Configuracao, MonitorConfiguracao
 from drivelan.servico.dados.banco import BancoDados
 from drivelan.servico.log_erros import LogErros, origem_de
+from drivelan.servico.regras.contas import RegrasContas
+from drivelan.servico.regras.credenciais import HasherPin, ParametrosArgon2
+from drivelan.servico.regras.sessoes import INTERVALO_VERIFICACAO, GerenciadorSessoes
 from drivelan.servico.tarefas.agendador import Agendador
 from drivelan.servico.tarefas.basicas import registrar_tarefas_basicas
 
@@ -74,6 +77,7 @@ class Servico:
         diretorios: DiretoriosServico[Path] | None = None,
         terminal: TextIO | None = None,
         intervalo_nova_tentativa: float = INTERVALO_NOVA_TENTATIVA,
+        parametros_argon2: ParametrosArgon2 | None = None,
     ) -> None:
         self.opcoes = opcoes
         self.diretorios = diretorios or diretorios_servico(opcoes.dados_dev)
@@ -86,6 +90,9 @@ class Servico:
         self.banco: BancoDados | None = None
         self.canal: CanalLocal | None = None
         self.agendador: Agendador | None = None
+        self.sessoes: GerenciadorSessoes | None = None
+        self.contas: RegrasContas | None = None
+        self._parametros_argon2 = parametros_argon2
         self.pool: ThreadPoolExecutor | None = None
         self.pronto = False
         self.etapas_concluidas: list[int] = []
@@ -187,11 +194,25 @@ class Servico:
             BancoDados.abrir, self.diretorios.banco, self._log_obrigatorio()
         )
 
+    async def _criar_contas(self) -> None:
+        """Regras de contas e sessões em memória (Fase 7), antes de abrir o canal local."""
+        if self.banco is None:
+            raise RuntimeError("o banco é aberto antes do canal local")
+        parametros = self._parametros_argon2
+        hasher = HasherPin() if parametros is None else HasherPin(parametros)
+        await hasher.preparar()  # hash fictício do login com nome inexistente (FSD 15.2)
+        self.sessoes = GerenciadorSessoes(self._log_obrigatorio())
+        self.contas = RegrasContas(self.banco, hasher, self.sessoes)
+
     async def _iniciar_canal(self) -> None:
+        if self.contas is None:
+            await self._criar_contas()
         dependencias = DependenciasCanal(
             log=self._log_obrigatorio(),
             pronto=lambda: self.pronto,
             diagnostico=self._terminal if self.opcoes.console else None,
+            sessoes=self.sessoes,
+            contas=self.contas,
         )
         canal = CanalLocal(
             self.diretorios.canal_local,
@@ -210,6 +231,14 @@ class Servico:
         registrar_tarefas_basicas(
             agendador, self._log_obrigatorio(), self.monitor, self._aplicar_configuracao
         )
+        sessoes = self.sessoes
+        if sessoes is not None:
+
+            async def verificar_sessoes() -> None:
+                # No laço principal: as sessões vivem só em memória (FSD 15.5).
+                sessoes.verificar_expiradas()
+
+            agendador.a_cada("sessoes-locais", INTERVALO_VERIFICACAO, verificar_sessoes)
         agendador.iniciar()
         self.agendador = agendador
 

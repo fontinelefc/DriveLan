@@ -6,7 +6,9 @@ para frente e este processo sai) → fontes embutidas → folha QSS → ponte as
 
 Desenvolvimento: `drivelan --servico-local <caminho>` aponta o app para o socket (ou pipe) de um
 `drivelan-service --console --dados <pasta>`. Sem a opção, usa o canal local de produção da seção
-5.6. Nesta fase não há bandeja (Fase 23): fechar a janela encerra o app.
+5.6. Ainda não há bandeja (Fase 23): com uma sessão de conta ativa, fechar a janela só a oculta e
+rodar `drivelan` de novo a reabre na tela de desbloqueio (FSD 15.3); sem sessão, fechar encerra o
+app.
 """
 
 import argparse
@@ -17,6 +19,7 @@ from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QApplication
 
 from drivelan.app.controladores.controlador_conexao import ControladorConexao
+from drivelan.app.controladores.controlador_sessao import ControladorSessao
 from drivelan.app.estilo import aplicar_estilo
 from drivelan.app.instancia_unica import InstanciaUnica, nome_instancia
 from drivelan.app.log_app import Contingencia, LogApp, instalar_ganchos
@@ -65,8 +68,15 @@ def main(argumentos: Sequence[str] | None = None) -> int:
     instalar_ganchos(log)
 
     janela = JanelaPrincipal()
-    instancia.mostrar_janela.connect(janela.trazer_para_frente)
     controlador = ControladorConexao(ponte, janela, log)
+    sessao = ControladorSessao(ponte, janela)
+    controlador.conectado.connect(sessao.ao_conectar)
+    controlador.desconectado.connect(sessao.ao_desconectar)
+    instancia.mostrar_janela.connect(sessao.mostrar_janela)
+    # Janela oculta com sessão (fechar não encerra o app): o app só sai pelo "Sair da conta"
+    # seguido de fechar, ou pelo fim da sessão do SO.
+    aplicacao.setQuitOnLastWindowClosed(False)
+    janela.fechada_de_vez.connect(aplicacao.quit)
     janela.show()
     controlador.iniciar()
     try:
